@@ -1028,7 +1028,58 @@ function decodeAllSamples() {
   });
   const jobs = decode(PIANO_SAMPLES, pianoBuffers);
   if (WALKING_BASS_ENABLED) jobs.push(...decode(BASS_SAMPLES, bassBuffers));
-  samplesReady = Promise.all(jobs);
+  samplesReady = Promise.all(jobs).then(() => {
+    for (const midi in pianoBuffers) pianoBuffers[midi] = extendSample(pianoBuffers[midi], +midi);
+  });
+}
+
+// The embedded Wurlitzer samples were trimmed with a hard cut while still
+// loud (last 10ms only 9–24 dB below peak), and the upper ones are under
+// a second long — so at slow tempos the top notes of a chord ran out
+// mid-bar, each at a different moment, and every one clicked. This
+// stretches each sample to EXTENDED_SAMPLE_SEC by looping its own tail:
+// the loop is a whole number of waveform cycles with a crossfaded seam
+// (so it can't click), it keeps decaying like the real note, and the very
+// end fades to silence. Notes then always outlast the chord envelope,
+// which is what actually ends them — together.
+const EXTENDED_SAMPLE_SEC = 7;   // > the longest chord: 2 beats at TEMPO_MIN, pitch-shifted up
+const LOOP_TARGET_SEC = 0.2;
+const LOOP_CROSSFADE_SEC = 0.04;
+const TAIL_SKIP_SEC = 0.05;      // ignore the last bit before the hard cut
+const EXTENSION_DECAY_DB_PER_SEC = 8;
+
+function extendSample(buf, midi) {
+  const sr = buf.sampleRate;
+  const src = buf.getChannelData(0);
+  const period = sr / (440 * Math.pow(2, (midi - 69) / 12));
+  const loopLen = Math.round(Math.round(LOOP_TARGET_SEC * sr / period) * period);
+  const fade = Math.round(LOOP_CROSSFADE_SEC * sr);
+  const loopEnd = src.length - Math.round(TAIL_SKIP_SEC * sr);
+  const loopStart = loopEnd - loopLen;
+  if (loopStart - fade < 0) return buf;
+
+  const outLen = Math.max(src.length, Math.round(EXTENDED_SAMPLE_SEC * sr));
+  const out = new Float32Array(outLen);
+  out.set(src.subarray(0, loopEnd));
+  // Seamless loop: blend the end of the loop into the audio just before its
+  // start, so wrapping from loopEnd back to loopStart is continuous.
+  for (let i = 0; i < fade; i++) {
+    const w = i / fade;
+    out[loopEnd - fade + i] = src[loopEnd - fade + i] * Math.cos(w * Math.PI / 2)
+                            + src[loopStart - fade + i] * Math.sin(w * Math.PI / 2);
+  }
+  const decayPerSample = Math.pow(10, -EXTENSION_DECAY_DB_PER_SEC / 20 / sr);
+  let level = 1;
+  for (let n = loopEnd; n < outLen; n++) {
+    out[n] = out[loopStart + (n - loopEnd) % loopLen] * level;
+    level *= decayPerSample;
+  }
+  const endFade = Math.round(0.03 * sr);
+  for (let i = 0; i < endFade; i++) out[outLen - endFade + i] *= 1 - i / endFade;
+
+  const extended = new AudioBuffer({ length: outLen, numberOfChannels: 1, sampleRate: sr });
+  extended.copyToChannel(out, 0);
+  return extended;
 }
 
 function createReverb(ctx) {
@@ -1298,7 +1349,7 @@ function playChord(rootIdx, qualityName, beatDurationSec, numBeats, nextRootIdx,
   // source cuts off. (Rhythmic variation — shorter hits, accents, etc. —
   // is a planned follow-up; this is the plain baseline for now.)
   const attackTime = 0.015;
-  const releaseTime = 0.06;
+  const releaseTime = 0.08; // every voice shares this fade and stops after it, so the chord ends together without a click
   const peakGain = 0.22;
   masterGain.gain.setValueAtTime(0, now);
   masterGain.gain.linearRampToValueAtTime(peakGain, now + attackTime);
