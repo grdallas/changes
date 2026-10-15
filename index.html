@@ -1005,31 +1005,30 @@ function getCtx() {
   if (!audioCtx) {
     audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     reverbNode = createReverb(audioCtx);
-    loadPianoSamples(audioCtx);
-    if (WALKING_BASS_ENABLED) loadBassSamples(audioCtx);
   }
-  if (audioCtx.state === 'suspended') audioCtx.resume();
   return audioCtx;
 }
 
-function loadPianoSamples(ctx) {
-  PIANO_SAMPLES.forEach(({ midi, data }) => {
-    const base64 = data.slice(data.indexOf(',') + 1);
-    const binary = atob(base64);
-    const bytes = new Uint8Array(binary.length);
-    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    ctx.decodeAudioData(bytes.buffer, buf => { pianoBuffers[midi] = buf; });
-  });
-}
+// Samples decode at page load (see decodeAllSamples() at the bottom of the
+// script), not on the first Play click — decoding on click meant the first
+// chord fired before any buffer existed and came out silent. An offline
+// context can decode before any user gesture, and the AudioBuffers it
+// produces play fine in the real context created on click.
+let samplesReady = null;
 
-function loadBassSamples(ctx) {
-  BASS_SAMPLES.forEach(({ midi, data }) => {
-    const base64 = data.slice(data.indexOf(',') + 1);
-    const binary = atob(base64);
+function decodeAllSamples() {
+  const decoder = new (window.OfflineAudioContext || window.webkitOfflineAudioContext)(2, 1, 48000);
+  const decode = (samples, target) => samples.map(({ midi, data }) => {
+    const binary = atob(data.slice(data.indexOf(',') + 1));
     const bytes = new Uint8Array(binary.length);
     for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-    ctx.decodeAudioData(bytes.buffer, buf => { bassBuffers[midi] = buf; });
+    return new Promise(resolve => decoder.decodeAudioData(bytes.buffer,
+      buf => { target[midi] = buf; resolve(); },
+      () => resolve()));
   });
+  const jobs = decode(PIANO_SAMPLES, pianoBuffers);
+  if (WALKING_BASS_ENABLED) jobs.push(...decode(BASS_SAMPLES, bassBuffers));
+  samplesReady = Promise.all(jobs);
 }
 
 function createReverb(ctx) {
@@ -1086,8 +1085,10 @@ const CHORD_VOICINGS = {
   '13sus4':  [0, 5, 7, 10, 14, 21],
 };
 
-function stopAllOscillators() {
-  activeOscillators.forEach(o => { try { o.stop(); } catch(e) {} });
+// `at` is an audio-clock time: the scheduler queues the next chord slightly
+// ahead, so the previous one is cut off exactly when the new one starts.
+function stopAllOscillators(at = 0) {
+  activeOscillators.forEach(o => { try { o.stop(at); } catch(e) {} });
   activeOscillators = [];
 }
 
@@ -1285,13 +1286,13 @@ function playWalkingBassNote(ctx, midiNote, startAt, durationSec) {
   playBassVoice(ctx, midiNote, startAt, startAt + durationSec + 0.05, filt);
 }
 
-function playChord(rootIdx, qualityName, beatDurationSec, numBeats, nextRootIdx) {
-  stopAllOscillators();
+function playChord(rootIdx, qualityName, beatDurationSec, numBeats, nextRootIdx, startAt) {
+  stopAllOscillators(startAt);
   const ctx = getCtx();
   const durationSec = beatDurationSec * numBeats * 0.95; // piano sustain — same scaling as before
 
   const masterGain = ctx.createGain();
-  const now = ctx.currentTime;
+  const now = startAt;
   // Clean whole note: one unified attack, held flat for the whole bar, with
   // just enough release at the very end to avoid a click when the buffer
   // source cuts off. (Rhythmic variation — shorter hits, accents, etc. —
@@ -1326,10 +1327,12 @@ function playChord(rootIdx, qualityName, beatDurationSec, numBeats, nextRootIdx)
   }
 }
 
-function playMetronomeClick(isDownbeat = false) {
+let clickSources = []; // queued clicks, so stopping playback can cancel ones not yet heard
+
+function playMetronomeClick(isDownbeat, startAt) {
   const ctx = getCtx();
-  const now = ctx.currentTime;
-  
+  const now = startAt;
+
   // Create a short, loud click
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
@@ -1345,6 +1348,8 @@ function playMetronomeClick(isDownbeat = false) {
   
   osc.start(now);
   osc.stop(now + 0.05);
+  clickSources.push(osc);
+  osc.onended = () => { clickSources = clickSources.filter(o => o !== osc); };
 }
 
 // ── State ─────────────────────────────────────────────────────────────
@@ -1352,8 +1357,9 @@ let chordCount = 8;
 let progression = [];
 let isPlaying = false;
 let currentBeat = -1;
-let beatTimer = null;
-let splitChordTimer = null; // second half of a split bar — separate from beatTimer so both get cleared on stop
+let schedulerTimer = null; // setInterval that tops up the audio-clock queue (see startLoop)
+let displayTimers = []; // setTimeouts that move the grid highlight when each bar is actually heard
+let playGeneration = 0; // bumps on every start/stop so a slow async start can tell it was cancelled
 let bpm = 60;
 // Storage key kept as 'chordLooper_saved' from before the tool was renamed to
 // "Changes" — changing it would silently orphan everyone's already-saved
@@ -1640,10 +1646,10 @@ function commitTempo(val) {
   val = Math.max(TEMPO_MIN, Math.min(TEMPO_MAX, val));
   bpm = val;
   syncTempoControls(val);
-  // No restart here on purpose: advance() (in startLoop) reads `bpm` fresh
-  // every time it fires rather than capturing it once, so a tempo change
-  // just takes effect at the next bar — nothing gets cut off or replayed
-  // early on the bar that's already playing.
+  // No restart here on purpose: the scheduler (in startLoop) reads `bpm`
+  // fresh at the start of every bar rather than capturing it once, so a
+  // tempo change just takes effect at the next bar — nothing gets cut off
+  // or replayed early on the bar that's already playing.
 }
 
 function commitTempoFromInput(input) {
@@ -1660,118 +1666,104 @@ function toggleMetronome() {
   metronomeEnabled = !metronomeEnabled;
   const btn = document.getElementById('btnMetronome');
   btn.classList.toggle('active', metronomeEnabled);
-  
-  // If currently playing, sync metronome with current position
-  if (isPlaying && metronomeEnabled) {
-    const msPerBeat = (60 / bpm) * 1000;
-    scheduleMetronomeBeats(msPerBeat);
-  } else if (!metronomeEnabled) {
-    stopMetronomeClicks();
-  }
-}
-
-function stopMetronomeClicks() {
-  if (window.metronomeTimer) {
-    clearTimeout(window.metronomeTimer);
-    window.metronomeTimer = null;
-  }
-  if (window.metronomeTimers) {
-    window.metronomeTimers.forEach(timer => clearTimeout(timer));
-    window.metronomeTimers = [];
-  }
+  // Nothing else to do while playing: the scheduler checks the flag on every
+  // beat, so clicks start (or stop) on the next beat, already in time.
 }
 
 function togglePlay() {
   isPlaying ? stopLoop() : startLoop();
 }
 
-function startLoop() {
+// Everything — chords, the beat-3 restrike, split bars and metronome clicks —
+// is scheduled on the audio clock (ctx.currentTime), a beat at a time and a
+// little ahead of when it's heard. setTimeout alone wobbles by tens of ms
+// and each timer drifts on its own, which is what made the clicks and
+// chords slide apart. The interval below only tops up the queue; it never
+// decides when a sound happens.
+const SCHEDULE_AHEAD_SEC = 0.12;
+const SCHEDULER_INTERVAL_MS = 25;
+
+async function startLoop() {
   isPlaying = true;
+  const generation = ++playGeneration;
   const btn = document.getElementById('btnPlayStop');
   btn.textContent = '■';
   btn.classList.add('playing');
 
-  // Store the time when each chord starts for metronome sync
-  let chordStartTime = Date.now();
+  const ctx = getCtx();
+  await Promise.all([samplesReady, ctx.resume()]);
+  if (generation !== playGeneration) return; // stopped while we were waiting
 
-  function advance() {
-    // Read tempo fresh on every bar instead of capturing it once when the
-    // loop started — that's what lets commitTempo() just update `bpm` and
-    // walk away: a tempo change takes effect starting at the next bar,
-    // without touching whatever's already scheduled for the current one.
-    const msPerBeat = (60 / bpm) * 1000;
-    const msPerChord = msPerBeat * 4; // 4 beats per chord = one full bar
+  let bar = -1;
+  let beatInBar = 0;
+  let restrike = false; // decided on the downbeat so a mid-bar tempo change can't flip it
+  let beatSec = 60 / bpm;
+  let nextBeatTime = ctx.currentTime + 0.03;
 
-    currentBeat = currentBeat + 1;
-    // Loop the whole progression
-    if (currentBeat > chordCount - 1) {
-      currentBeat = 0;
+  function scheduleBeat(t) {
+    if (beatInBar === 0) {
+      bar = bar + 1 > chordCount - 1 ? 0 : bar + 1;
+      // Tempo is read once per bar, so a change lands on the next downbeat.
+      beatSec = 60 / bpm;
+      restrike = !progression[bar].second && bpm < 120;
+      const shownBar = bar;
+      displayTimers.push(setTimeout(() => {
+        if (generation !== playGeneration) return;
+        currentBeat = shownBar;
+        renderGrid();
+      }, Math.max(0, (t - ctx.currentTime) * 1000)));
     }
-    renderGrid();
-    const chord = progression[currentBeat];
+
+    const chord = progression[bar];
+    const upcoming = progression[(bar + 1) % chordCount];
+    if (beatInBar === 0) {
+      if (chord.second) {
+        playChord(chord.root, chord.quality.name, beatSec, 2, chord.second.root, t);
+      } else if (restrike) {
+        // Below 120bpm a single hit on beat 1 doesn't carry through the whole
+        // bar convincingly, so re-strike the same chord halfway through
+        // (beat 3) instead — like a real comping pianist would.
+        playChord(chord.root, chord.quality.name, beatSec, 2, chord.root, t);
+      } else {
+        playChord(chord.root, chord.quality.name, beatSec, 4, upcoming.root, t);
+      }
+    } else if (beatInBar === 2) {
+      if (chord.second) {
+        playChord(chord.second.root, chord.second.quality.name, beatSec, 2, upcoming.root, t);
+      } else if (restrike) {
+        playChord(chord.root, chord.quality.name, beatSec, 2, upcoming.root, t);
+      }
+    }
 
     // Metronome always ticks a normal 4-beat bar regardless of a split —
     // only the chord sound changes mid-bar, the pulse doesn't.
-    chordStartTime = Date.now();
-    if (metronomeEnabled) {
-      stopMetronomeClicks();
-      scheduleMetronomeBeats(msPerBeat);
-    }
+    if (metronomeEnabled) playMetronomeClick(beatInBar === 0, t);
 
-    clearTimeout(splitChordTimer);
-    if (chord.second) {
-      const halfMs = msPerChord / 2;
-      playChord(chord.root, chord.quality.name, msPerBeat / 1000, 2, chord.second.root);
-      splitChordTimer = setTimeout(() => {
-        const upcoming = progression[(currentBeat + 1) % chordCount];
-        playChord(chord.second.root, chord.second.quality.name, msPerBeat / 1000, 2, upcoming.root);
-      }, halfMs);
-    } else if (bpm < 120) {
-      // Below 120bpm a single hit on beat 1 doesn't carry through the whole
-      // bar convincingly, so re-strike the same chord halfway through
-      // (beat 3) instead — like a real comping pianist would.
-      const halfMs = msPerChord / 2;
-      playChord(chord.root, chord.quality.name, msPerBeat / 1000, 2, chord.root);
-      splitChordTimer = setTimeout(() => {
-        const upcoming = progression[(currentBeat + 1) % chordCount];
-        playChord(chord.root, chord.quality.name, msPerBeat / 1000, 2, upcoming.root);
-      }, halfMs);
-    } else {
-      const upcoming = progression[(currentBeat + 1) % chordCount];
-      playChord(chord.root, chord.quality.name, msPerBeat / 1000, 4, upcoming.root);
-    }
-
-    beatTimer = setTimeout(advance, msPerChord);
+    beatInBar = (beatInBar + 1) % 4;
   }
 
-  currentBeat = -1;
-  advance();
-}
-
-function scheduleMetronomeBeats(msPerBeat) {
-  if (!metronomeEnabled || !isPlaying) return;
-  
-  // Schedule 4 beats (one bar)
-  for (let beat = 0; beat < 4; beat++) {
-    const delay = beat * msPerBeat;
-    const timer = setTimeout(() => {
-      if (!isPlaying || !metronomeEnabled) return;
-      playMetronomeClick(beat === 0); // Downbeat on beat 0
-    }, delay);
-    
-    // Store the timer so we can clear it
-    if (!window.metronomeTimers) window.metronomeTimers = [];
-    window.metronomeTimers.push(timer);
+  function tick() {
+    while (nextBeatTime < ctx.currentTime + SCHEDULE_AHEAD_SEC) {
+      scheduleBeat(nextBeatTime);
+      nextBeatTime += beatSec;
+    }
+    displayTimers = displayTimers.slice(-4);
   }
+
+  tick();
+  schedulerTimer = setInterval(tick, SCHEDULER_INTERVAL_MS);
 }
 
 function stopLoop() {
   isPlaying = false;
-  clearTimeout(beatTimer);
-  beatTimer = null;
-  clearTimeout(splitChordTimer);
-  splitChordTimer = null;
-  stopMetronomeClicks();
+  playGeneration++;
+  clearInterval(schedulerTimer);
+  schedulerTimer = null;
+  displayTimers.forEach(clearTimeout);
+  displayTimers = [];
+  stopAllOscillators();
+  clickSources.forEach(o => { try { o.stop(); } catch(e) {} });
+  clickSources = [];
   currentBeat = -1;
   const btn = document.getElementById('btnPlayStop');
   btn.textContent = '▶';
@@ -1920,6 +1912,7 @@ function handleOverlayClick(e) {
 }
 
 // Init
+decodeAllSamples();
 progression = Array.from({ length: chordCount }, randomChord);
 renderGrid();
 renderSaved();
