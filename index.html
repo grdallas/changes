@@ -779,7 +779,7 @@
   <div class="chart" id="chordGrid"></div>
 
   <div class="gen-row">
-    <input type="text" id="aiProgressionPrompt" class="text-input-field" placeholder="Describe changes — a minor blues in B♭, rhythm changes bridge…" onkeydown="if(event.key==='Enter') generateProgressionFromPrompt();">
+    <input type="text" id="aiProgressionPrompt" class="text-input-field" placeholder="ii–Vs falling in whole steps" onkeydown="if(event.key==='Enter') generateProgressionFromPrompt();">
     <button class="btn-primary" id="aiProgressionBtn" onclick="generateProgressionFromPrompt()">Generate</button>
   </div>
   <div id="aiProgressionStatus" style="display:none; font-size: 0.72rem; color: var(--ink-muted); font-style: italic; margin-bottom: 16px;"></div>
@@ -1946,6 +1946,28 @@ progression = Array.from({ length: chordCount }, randomChord);
 renderGrid();
 renderSaved();
 document.getElementById('barCount').textContent = chordCount;
+
+// Generate is best for practicing an idea, not recalling a tune note-for-
+// note, so the placeholder cycles through concept-style requests to show
+// that range. It holds still while the box is focused or has text.
+const GENERATE_EXAMPLES = [
+  'ii–Vs falling in whole steps',
+  'Minor blues with tritone subs',
+  'Coltrane changes over a ii–V–I',
+  'Minor ii–V–is in keys I avoid',
+  'Rhythm changes, backdoor bridge',
+];
+
+function rotateGeneratePlaceholder() {
+  const input = document.getElementById('aiProgressionPrompt');
+  let i = 0;
+  setInterval(() => {
+    if (input.value || document.activeElement === input) return;
+    i = (i + 1) % GENERATE_EXAMPLES.length;
+    input.placeholder = GENERATE_EXAMPLES[i];
+  }, 3500);
+}
+rotateGeneratePlaceholder();
 
 // ── Chord-list string parser ─────────────────────────────────────────────
 // Shared by the URL-param loader below and the AI progression generator —
