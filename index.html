@@ -1037,41 +1037,85 @@ function decodeAllSamples() {
 // loud (last 10ms only 9–24 dB below peak), and the upper ones are under
 // a second long — so at slow tempos the top notes of a chord ran out
 // mid-bar, each at a different moment, and every one clicked. This
-// stretches each sample to EXTENDED_SAMPLE_SEC by looping its own tail:
-// the loop is a whole number of waveform cycles with a crossfaded seam
-// (so it can't click), it keeps decaying like the real note, and the very
-// end fades to silence. Notes then always outlast the chord envelope,
-// which is what actually ends them — together.
+// stretches each sample to EXTENDED_SAMPLE_SEC with a sampler-style sustain
+// loop near the end of the recording, then lets it keep decaying at the
+// note's own rate and fades the very end to silence. Notes then always
+// outlast the chord envelope, which is what actually ends them — together.
+//
+// The loop is short (a few waveform cycles, ~20–60ms) and its length comes
+// from the sample's measured pitch, not its nominal one, so each repeat
+// lines up exactly and the repeats blur into a steady tone. An earlier version looped a 200ms slice; the slice
+// decayed and drifted inside itself, so every repeat jumped back up — an
+// audible ~5Hz warble (2.5–5 dB peak-to-peak).
 const EXTENDED_SAMPLE_SEC = 7;   // > the longest chord: 2 beats at TEMPO_MIN, pitch-shifted up
-const LOOP_TARGET_SEC = 0.2;
-const LOOP_CROSSFADE_SEC = 0.04;
+const LOOP_MIN_SEC = 0.02;
+const LOOP_MAX_SEC = 0.06;
 const TAIL_SKIP_SEC = 0.05;      // ignore the last bit before the hard cut
-const EXTENSION_DECAY_DB_PER_SEC = 8;
+
+// Actual period in samples (fractional), by autocorrelation within ±3% of
+// the nominal pitch, refined with parabolic interpolation.
+function measurePeriod(d, end, nominal) {
+  const win = Math.min(Math.round(nominal * 8), end - Math.ceil(nominal * 1.03) - 1);
+  const start = end - win;
+  const corr = lag => {
+    let s = 0, e1 = 0, e2 = 0;
+    for (let i = start; i < end; i++) { const a = d[i], b = d[i - lag]; s += a * b; e1 += a * a; e2 += b * b; }
+    return s / Math.sqrt(e1 * e2 + 1e-12);
+  };
+  let best = Math.round(nominal), bestC = -2;
+  for (let lag = Math.floor(nominal * 0.97); lag <= Math.ceil(nominal * 1.03); lag++) {
+    const c = corr(lag);
+    if (c > bestC) { bestC = c; best = lag; }
+  }
+  const c0 = corr(best - 1), c1 = bestC, c2 = corr(best + 1);
+  const denom = c0 - 2 * c1 + c2;
+  return denom < 0 ? best + 0.5 * (c0 - c2) / denom : best;
+}
+
+function rmsAt(d, from, len) {
+  let s = 0;
+  for (let i = from; i < from + len; i++) s += d[i] * d[i];
+  return Math.sqrt(s / len) + 1e-9;
+}
 
 function extendSample(buf, midi) {
   const sr = buf.sampleRate;
   const src = buf.getChannelData(0);
-  const period = sr / (440 * Math.pow(2, (midi - 69) / 12));
-  const loopLen = Math.round(Math.round(LOOP_TARGET_SEC * sr / period) * period);
-  const fade = Math.round(LOOP_CROSSFADE_SEC * sr);
   const loopEnd = src.length - Math.round(TAIL_SKIP_SEC * sr);
+  const period = measurePeriod(src, loopEnd, sr / (440 * Math.pow(2, (midi - 69) / 12)));
+
+  // Whole number of cycles whose length lands closest to a whole number of samples.
+  let loopLen = 0, bestErr = Infinity;
+  for (let k = 1; k * period <= LOOP_MAX_SEC * sr || k === 1; k++) {
+    if (k * period < LOOP_MIN_SEC * sr && (k + 1) * period <= LOOP_MAX_SEC * sr) continue;
+    const err = Math.abs(k * period - Math.round(k * period));
+    if (err < bestErr) { bestErr = err; loopLen = Math.round(k * period); }
+  }
   const loopStart = loopEnd - loopLen;
-  if (loopStart - fade < 0) return buf;
+  if (loopStart - loopLen < 0) return buf;
+
+  // The note's own decay over its last ~300ms, continued past the loop point.
+  const span = Math.min(Math.round(0.3 * sr), loopStart - loopLen);
+  const dbPerSec = 20 * Math.log10(rmsAt(src, loopEnd - span - loopLen, loopLen) / rmsAt(src, loopStart, loopLen)) / (span / sr);
+  const decayPerSample = Math.pow(10, -Math.min(30, Math.max(3, dbPerSec)) / 20 / sr);
+
+  // Loop body: the last loopLen samples, linearly crossfaded (over one full
+  // loop) with the cycle-aligned audio just before them. Its end is then the
+  // sample right before its start in the recording, so the wrap is seamless
+  // in both waveform and level. (Linear, not equal-power: the two signals
+  // are in phase, and an equal-power fade would bump +3dB mid-loop.)
+  const loop = new Float32Array(loopLen);
+  for (let i = 0; i < loopLen; i++) {
+    const w = i / loopLen;
+    loop[i] = src[loopStart + i] * (1 - w) + src[loopStart - loopLen + i] * w;
+  }
 
   const outLen = Math.max(src.length, Math.round(EXTENDED_SAMPLE_SEC * sr));
   const out = new Float32Array(outLen);
-  out.set(src.subarray(0, loopEnd));
-  // Seamless loop: blend the end of the loop into the audio just before its
-  // start, so wrapping from loopEnd back to loopStart is continuous.
-  for (let i = 0; i < fade; i++) {
-    const w = i / fade;
-    out[loopEnd - fade + i] = src[loopEnd - fade + i] * Math.cos(w * Math.PI / 2)
-                            + src[loopStart - fade + i] * Math.sin(w * Math.PI / 2);
-  }
-  const decayPerSample = Math.pow(10, -EXTENSION_DECAY_DB_PER_SEC / 20 / sr);
+  out.set(src.subarray(0, loopStart));
   let level = 1;
-  for (let n = loopEnd; n < outLen; n++) {
-    out[n] = out[loopStart + (n - loopEnd) % loopLen] * level;
+  for (let n = loopStart; n < outLen; n++) {
+    out[n] = loop[(n - loopStart) % loopLen] * level;
     level *= decayPerSample;
   }
   const endFade = Math.round(0.03 * sr);
