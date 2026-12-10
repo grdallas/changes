@@ -1405,6 +1405,96 @@ function voiceLeadChord(rootIdx, qualityName) {
   return best.map(midi => ({ midi, isRoot: midi % 12 === rootIdx }));
 }
 
+// ── Two-hand piano voicings ─────────────────────────────────────────────
+// The standard jazz-piano layout: left hand plays the guide tones (3rd and
+// 7th) around the octave below middle C, right hand adds two or three color
+// tones above (9, 13, 5, ♯11, or the alterations). Rootless, like a pianist
+// playing with a bassist. Each hand is voice-led on its own: the left hand
+// flips between 3-over-7 and 7-over-3 so guide tones move by half steps
+// through ii–Vs, and the right hand keeps its top note close to the last.
+// Qualities not listed (plain triads, aug, sus2, maj7♯5) fall back to the
+// four-note voice-led voicing above.
+// lh: guide tones; rh: color tones (semitones above the root).
+const TWO_HAND = {
+  'min7':    { lh: [3, 10], rh: [14, 7] },
+  'min9':    { lh: [3, 10], rh: [14, 7] },
+  'min11':   { lh: [3, 10], rh: [14, 17, 7] },
+  'm6/9':    { lh: [3, 9],  rh: [14, 7] },
+  'mMaj7':   { lh: [3, 11], rh: [14, 7] },
+  'mMaj9':   { lh: [3, 11], rh: [14, 7] },
+  '7':       { lh: [4, 10], rh: [14, 21] },
+  '9':       { lh: [4, 10], rh: [14, 7] },
+  '13':      { lh: [4, 10], rh: [14, 21] },
+  '7♭9':     { lh: [4, 10], rh: [13, 21] },
+  '7♯9':     { lh: [4, 10], rh: [15, 20] },
+  '7alt':    { lh: [4, 10], rh: [15, 20] },
+  '7♯5':     { lh: [4, 10], rh: [14, 20] },
+  '7♯11':    { lh: [4, 10], rh: [14, 18, 21] },
+  '9♯11':    { lh: [4, 10], rh: [14, 18] },
+  '13♯11':   { lh: [4, 10], rh: [14, 18, 21] },
+  '9sus4':   { lh: [5, 10], rh: [14, 7] },
+  '13sus4':  { lh: [5, 10], rh: [14, 21] },
+  'Maj7':    { lh: [4, 11], rh: [14, 7] },
+  'Maj9':    { lh: [4, 11], rh: [14, 7] },
+  'Maj7♯11': { lh: [4, 11], rh: [14, 18] },
+  'Maj9♯11': { lh: [4, 11], rh: [14, 18, 21] },
+  'ø7':      { lh: [3, 10], rh: [6, 12] },
+  'ø9':      { lh: [3, 10], rh: [14, 6] },
+  'dim7':    { lh: [3, 9],  rh: [6, 12] },
+};
+const LH_LOWEST = 48, LH_HIGHEST_BOTTOM = 58, LH_CENTER = 54; // left hand sits C3–B3
+const RH_CENTER = 66, RH_HIGHEST = 74;
+let twoHandPrev = null; // { lh: [..], rh: [..] }
+
+// All close-position stackings of `pcs` whose bottom note is in [lo, hi].
+function closeStackings(pcs, lo, hi) {
+  const out = [];
+  for (let rot = 0; rot < pcs.length; rot++) {
+    const order = pcs.slice(rot).concat(pcs.slice(0, rot));
+    for (let base = lo; base <= hi; base++) {
+      if (((base % 12) + 12) % 12 !== order[0]) continue;
+      const v = [base];
+      for (let k = 1; k < order.length; k++) {
+        let n = order[k];
+        while (n <= v[k - 1]) n += 12;
+        v.push(n);
+      }
+      out.push(v);
+    }
+  }
+  return out;
+}
+
+function movement(v, prev) {
+  return prev ? v.reduce((sum, n) => sum + Math.min(...prev.map(p => Math.abs(p - n))), 0) : 0;
+}
+
+function pickVoicing(cands, prev, center, weight) {
+  let best = null, bestScore = Infinity;
+  for (const v of cands) {
+    const avg = v.reduce((a, b) => a + b, 0) / v.length;
+    const score = movement(v, prev) + Math.abs(avg - center) * weight;
+    if (score < bestScore) { bestScore = score; best = v; }
+  }
+  return best;
+}
+
+function twoHandVoicing(rootIdx, qualityName) {
+  const shape = TWO_HAND[qualityName];
+  if (!shape) return voiceLeadChord(rootIdx, qualityName);
+  const pc = i => (rootIdx + i) % 12;
+  const lh = pickVoicing(closeStackings(shape.lh.map(pc), LH_LOWEST, LH_HIGHEST_BOTTOM),
+                         twoHandPrev && twoHandPrev.lh, LH_CENTER, 0.5);
+  if (!lh) return voiceLeadChord(rootIdx, qualityName);
+  const rhCands = closeStackings(shape.rh.map(pc), lh[lh.length - 1] + 1, RH_HIGHEST)
+    .filter(v => v[v.length - 1] <= RH_HIGHEST);
+  const rh = pickVoicing(rhCands, twoHandPrev && twoHandPrev.rh, RH_CENTER, 0.5);
+  if (!rh) return voiceLeadChord(rootIdx, qualityName);
+  twoHandPrev = { lh, rh };
+  voiceLeadPrev = lh.concat(rh); // keeps the fallback voicing near, too
+  return lh.concat(rh).map(midi => ({ midi, isRoot: midi % 12 === rootIdx }));
+}
+
 // ── Walking bass line ────────────────────────────────────────────────
 // One note per beat instead of a single sustained note: root on beat 1,
 // then chord tones (5th, 3rd) outlining the harmony, then a chromatic
@@ -1515,7 +1605,7 @@ function playChord(rootIdx, qualityName, beatDurationSec, numBeats, nextRootIdx,
   // follow the piano dynamics (see pianoBus).
   const masterGain = pianoBus(ctx, pianoHitLevel(0.95), now, durationSec, 0.015, 0.08);
 
-  const voicing = topNoteBoost(voiceLeadChord(rootIdx, qualityName).map(n => ({ ...n, gain: n.isRoot ? 0.6 : 0.5 })));
+  const voicing = topNoteBoost(twoHandVoicing(rootIdx, qualityName).map(n => ({ ...n, gain: 0.5 })));
   voicing.forEach((note, i) => {
     const voiceGain = ctx.createGain();
     voiceGain.gain.value = note.gain;
@@ -1612,7 +1702,7 @@ function playVoicingHit(notes, startAt, durationSec, velocity) {
 }
 
 function playCompHit(rootIdx, qualityName, startAt, durationSec, velocity) {
-  const notes = voiceLeadChord(rootIdx, qualityName).map(n => ({ midi: n.midi, gain: n.isRoot ? 0.6 : 0.5 }));
+  const notes = twoHandVoicing(rootIdx, qualityName).map(n => ({ midi: n.midi, gain: 0.5 }));
   playVoicingHit(notes, startAt, durationSec, velocity);
 }
 
@@ -2391,6 +2481,7 @@ async function startLoop() {
   compLastFigure = null;
   quartalLastTop = null;
   voiceLeadPrev = null;
+  twoHandPrev = null;
   resetPianoDynamics();
   let restrike = false; // decided on the downbeat so a mid-bar tempo change can't flip it
   let beatSec = 60 / bpm;
