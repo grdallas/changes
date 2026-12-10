@@ -800,6 +800,7 @@
       </svg>
       Click
     </button>
+    <button class="sq-btn" id="btnDrums" onclick="toggleDrums()" title="Swing drums: ride, hi-hat on 2 and 4, soft kick">Drums</button>
     <span class="transport-spacer"></span>
     <div class="setup-group">
       <button class="sq-btn" onclick="stepBars(-1)" title="Remove the last bar" aria-label="Fewer bars">−</button>
@@ -1746,6 +1747,174 @@ function toggleMetronome() {
   // beat, so clicks start (or stop) on the next beat, already in time.
 }
 
+// ── Drums ────────────────────────────────────────────────────────────────
+// A light swing kit, synthesized (no samples): ride cymbal playing the
+// standard "ding, ding-da ding, ding-da" pattern, hi-hat foot on 2 and 4,
+// and a feathered kick on every beat. Each sound is rendered once into a
+// buffer at page load; a few ride variants rotate so repeats don't sound
+// machine-identical.
+let drumsEnabled = false;
+let drumSources = []; // queued drum hits, so Stop can cancel ones not yet heard
+const DRUM_BUS_LEVEL = 0.9;
+const DRUM_PEAKS = { ride: 0.16, hat: 0.10, kick: 0.14 }; // per-sound peak after normalizing
+const drumBuffers = { ride: [], hat: [], kick: [] };
+const DRUM_RENDER_RATE = 44100;
+
+// Six detuned square waves at inharmonic ratios: the classic metallic source
+// analog drum machines build cymbals and hats from.
+const METAL_FREQS = [263, 400, 421, 474, 587, 845];
+
+function addMetal(oc, dest, mult, t0) {
+  METAL_FREQS.forEach(f => {
+    const o = oc.createOscillator();
+    o.type = 'square';
+    o.frequency.value = f * mult;
+    o.connect(dest);
+    o.start(t0);
+  });
+}
+
+function addNoise(oc, dest, seconds) {
+  const buf = oc.createBuffer(1, Math.floor(oc.sampleRate * seconds), oc.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  const src = oc.createBufferSource();
+  src.buffer = buf;
+  src.connect(dest);
+  src.start(0);
+}
+
+function envGain(oc, peak, attack, decayTo, decaySec) {
+  const g = oc.createGain();
+  g.gain.setValueAtTime(0, 0);
+  g.gain.linearRampToValueAtTime(peak, attack);
+  g.gain.exponentialRampToValueAtTime(decayTo, attack + decaySec);
+  return g;
+}
+
+function filt(oc, type, freq, q) {
+  const f = oc.createBiquadFilter();
+  f.type = type;
+  f.frequency.value = freq;
+  if (q !== undefined) f.Q.value = q;
+  return f;
+}
+
+function renderRide(oc, variant) {
+  const out = oc.createGain();
+  out.connect(oc.destination);
+  // Metallic wash: long, bright, slowly decaying.
+  const washEnv = envGain(oc, 0.5, 0.002, 0.0005, 1.6);
+  const washHp = filt(oc, 'highpass', 6500);
+  const washBp = filt(oc, 'bandpass', 9000 + variant * 400, 0.6);
+  addMetal(oc, washHp, 1.6 + variant * 0.03, 0);
+  washHp.connect(washBp).connect(washEnv).connect(out);
+  // Stick "ping": the defined tick that gives a ride its pulse.
+  [3150 + variant * 60, 4700, 6200].forEach((f, i) => {
+    const o = oc.createOscillator();
+    o.frequency.value = f;
+    const g = envGain(oc, [0.35, 0.18, 0.1][i], 0.001, 0.0005, 0.35 - i * 0.08);
+    o.connect(g).connect(out);
+    o.start(0);
+  });
+  // Noise transient for the stick attack.
+  const nEnv = envGain(oc, 0.6, 0.001, 0.001, 0.06);
+  const nHp = filt(oc, 'highpass', 5000);
+  addNoise(oc, nHp, 0.2);
+  nHp.connect(nEnv).connect(out);
+}
+
+function renderHat(oc) {
+  // Foot "chick": short, closed, a little lower than a stick hat.
+  const out = oc.createGain();
+  out.connect(oc.destination);
+  const env = envGain(oc, 0.8, 0.003, 0.001, 0.07);
+  const hp = filt(oc, 'highpass', 6000);
+  const bp = filt(oc, 'bandpass', 8000, 1.2);
+  addMetal(oc, hp, 2.0, 0);
+  hp.connect(bp).connect(env).connect(out);
+  const nEnv = envGain(oc, 0.4, 0.002, 0.001, 0.04);
+  const nBp = filt(oc, 'bandpass', 7000, 0.8);
+  addNoise(oc, nBp, 0.15);
+  nBp.connect(nEnv).connect(out);
+}
+
+function renderKick(oc) {
+  // Feathered kick: a soft, low thump felt more than heard.
+  const o = oc.createOscillator();
+  o.frequency.setValueAtTime(95, 0);
+  o.frequency.exponentialRampToValueAtTime(48, 0.06);
+  const env = envGain(oc, 1, 0.004, 0.001, 0.28);
+  o.connect(env).connect(oc.destination);
+  o.start(0);
+}
+
+async function renderDrum(seconds, draw) {
+  const oc = new OfflineAudioContext(1, Math.floor(DRUM_RENDER_RATE * seconds), DRUM_RENDER_RATE);
+  draw(oc);
+  return oc.startRendering();
+}
+
+function normalizeBuffer(buf, peak) {
+  const d = buf.getChannelData(0);
+  let max = 0;
+  for (let i = 0; i < d.length; i++) max = Math.max(max, Math.abs(d[i]));
+  if (max > 0) for (let i = 0; i < d.length; i++) d[i] *= peak / max;
+  return buf;
+}
+
+const drumsReady = (async () => {
+  try {
+    for (let v = 0; v < 3; v++) {
+      drumBuffers.ride.push(normalizeBuffer(await renderDrum(1.8, oc => renderRide(oc, v)), DRUM_PEAKS.ride));
+    }
+    drumBuffers.hat.push(normalizeBuffer(await renderDrum(0.2, renderHat), DRUM_PEAKS.hat));
+    drumBuffers.kick.push(normalizeBuffer(await renderDrum(0.4, renderKick), DRUM_PEAKS.kick));
+  } catch (e) {
+    console.warn('Drums unavailable:', e);
+  }
+})();
+
+let rideVariant = 0;
+function playDrum(kind, when, velocity) {
+  const list = drumBuffers[kind];
+  if (!list.length) return;
+  const ctx = getCtx();
+  let buf = list[0];
+  if (kind === 'ride') { buf = list[rideVariant % list.length]; rideVariant++; }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  const g = ctx.createGain();
+  // Small random variation in loudness and placement, like a real player.
+  g.gain.value = DRUM_BUS_LEVEL * velocity * (0.9 + Math.random() * 0.2);
+  src.connect(g).connect(ctx.destination);
+  const t = Math.max(ctx.currentTime, when + (Math.random() - 0.5) * 0.006);
+  src.start(t);
+  drumSources.push(src);
+  src.onended = () => { drumSources = drumSources.filter(s => s !== src); };
+}
+
+// Swing feel: triplet (2/3) at medium tempos, evening out as it gets fast.
+function swingRatio(tempo) {
+  if (tempo <= 140) return 2 / 3;
+  if (tempo >= 260) return 0.56;
+  return 2 / 3 - (tempo - 140) / 120 * (2 / 3 - 0.56);
+}
+
+function scheduleDrums(beatInBar, t, beatSec) {
+  playDrum('ride', t, beatInBar % 2 === 1 ? 1.0 : 0.85);
+  if (beatInBar % 2 === 1) {
+    playDrum('ride', t + beatSec * swingRatio(bpm), 0.55); // the "da" skip note
+    playDrum('hat', t, 1.0);
+  }
+  playDrum('kick', t, 0.6);
+}
+
+function toggleDrums() {
+  drumsEnabled = !drumsEnabled;
+  document.getElementById('btnDrums').classList.toggle('active', drumsEnabled);
+}
+
 function togglePlay() {
   isPlaying ? stopLoop() : startLoop();
 }
@@ -1767,7 +1936,7 @@ async function startLoop() {
   btn.classList.add('playing');
 
   const ctx = getCtx();
-  await Promise.all([samplesReady, ctx.resume()]);
+  await Promise.all([samplesReady, drumsReady, ctx.resume()]);
   if (generation !== playGeneration) return; // stopped while we were waiting
 
   let bar = -1;
@@ -1814,6 +1983,7 @@ async function startLoop() {
     // Metronome always ticks a normal 4-beat bar regardless of a split —
     // only the chord sound changes mid-bar, the pulse doesn't.
     if (metronomeEnabled) playMetronomeClick(beatInBar === 0, t);
+    if (drumsEnabled) scheduleDrums(beatInBar, t, beatSec);
 
     beatInBar = (beatInBar + 1) % 4;
   }
@@ -1840,6 +2010,8 @@ function stopLoop() {
   stopAllOscillators();
   clickSources.forEach(o => { try { o.stop(); } catch(e) {} });
   clickSources = [];
+  drumSources.forEach(s => { try { s.stop(); } catch(e) {} });
+  drumSources = [];
   currentBeat = -1;
   const btn = document.getElementById('btnPlayStop');
   btn.textContent = '▶';
