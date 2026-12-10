@@ -403,13 +403,13 @@
   }
   .gen-row .text-input-field { flex: 1; min-width: 0; }
 
-  /* Tune library: one row of tune names under Generate; click to load. */
-  .tunes-row {
+  /* Tune library: one dropdown above the chart; pick a tune, it loads. */
+  .tune-bar {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 6px;
-    margin: 4px 0 6px;
+    gap: 6px 10px;
+    margin: -8px 0 18px;
   }
   .tunes-label {
     font-size: 0.65rem;
@@ -417,29 +417,26 @@
     text-transform: uppercase;
     font-weight: 700;
     color: var(--amber);
-    margin-right: 4px;
   }
-  .tune-chip {
-    height: 26px;
-    padding: 0 9px;
-    border: 1px solid var(--border);
+  .tune-select {
+    appearance: none;
+    -webkit-appearance: none;
+    min-width: 230px;
+    height: 32px;
+    padding: 0 30px 0 10px;
+    border: 1.5px solid var(--ink);
     border-radius: 0;
-    background: transparent;
-    color: var(--ink-light);
+    background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23171512' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
+    color: var(--ink);
     font-family: var(--font-body);
-    font-size: 0.74rem;
+    font-size: 0.85rem;
     cursor: pointer;
-    transition: border-color 0.12s, color 0.12s;
   }
-  .tune-chip:hover { border-color: var(--ink); color: var(--ink); }
-  .tune-chip:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
-  .tune-chip.active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .tune-select:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
   .tune-info {
     font-size: 0.72rem;
     color: var(--ink-muted);
     font-style: italic;
-    min-height: 1em;
-    margin-bottom: 12px;
   }
   .btn-primary {
     background: var(--amber);
@@ -815,6 +812,14 @@
     </div>
   </div>
 
+  <div class="tune-bar">
+    <label class="tunes-label" for="tuneSelect">Tune</label>
+    <select id="tuneSelect" class="tune-select" onchange="if (this.value) loadTune(this.value); else clearTuneSelection();">
+      <option value="">Choose a tune…</option>
+    </select>
+    <span class="tune-info" id="tuneInfo"></span>
+  </div>
+
   <div class="chart" id="chordGrid"></div>
 
   <div class="gen-row">
@@ -823,8 +828,6 @@
   </div>
   <div id="aiProgressionStatus" style="display:none; font-size: 0.72rem; color: var(--ink-muted); font-style: italic; margin-bottom: 16px;"></div>
 
-  <div class="tunes-row" id="tunesRow"><span class="tunes-label">Tunes</span></div>
-  <div class="tune-info" id="tuneInfo"></div>
 
   <div class="controls-bar" style="margin-top: 16px;">
     <input type="text" id="saveTitleInput" class="text-input-field" placeholder="Title (optional) — e.g. Giant Steps" style="flex:1; max-width:280px;" onkeydown="if(event.key==='Enter') saveProgression();">
@@ -1873,6 +1876,7 @@ function saveProgression() {
 function loadProgression(id) {
   const entry = savedProgressions.find(e => e.id === id);
   if (!entry) return;
+  clearTuneSelection();
   chordCount = entry.chords.length;
   progression = entry.chords.map(c => {
     const bar = {
@@ -2113,6 +2117,7 @@ function parseChordListString(chordsStr) {
 // Applies a parsed progression to the app state and re-renders.
 function applyProgression(parsed) {
     if (!parsed.length) return false;
+    clearTuneSelection();
     chordCount = parsed.length;
     progression = parsed;
     const barCount = document.getElementById('barCount');
@@ -2198,24 +2203,29 @@ function loadTune(id) {
   bpm = tune.bpm;
   syncTempoControls(bpm);
   document.getElementById('saveTitleInput').value = tune.title;
+  document.getElementById('tuneSelect').value = id;
   document.getElementById('tuneInfo').textContent =
-    `${tune.title} · ${tune.key} · ${tune.form}` + (/bar/.test(tune.form) ? '' : ` · ${chordCount} bars`);
-  document.querySelectorAll('.tune-chip').forEach(b =>
-    b.classList.toggle('active', b.dataset.tune === id));
+    `${tune.key} · ${tune.form}` + (/bar/.test(tune.form) ? '' : ` · ${chordCount} bars`);
   return true;
 }
 
+// Anything else that replaces the chart (Generate, a saved progression)
+// resets the dropdown so it never names a tune that isn't loaded.
+function clearTuneSelection() {
+  const select = document.getElementById('tuneSelect');
+  if (select) select.value = '';
+  const info = document.getElementById('tuneInfo');
+  if (info) info.textContent = '';
+}
+
 function renderTunes() {
-  const row = document.getElementById('tunesRow');
-  if (!row) return;
-  TUNE_LIBRARY.forEach(tune => {
-    const b = document.createElement('button');
-    b.className = 'tune-chip';
-    b.dataset.tune = tune.id;
-    b.textContent = tune.title;
-    b.title = `${tune.key} · ${tune.form}`;
-    b.onclick = () => loadTune(tune.id);
-    row.appendChild(b);
+  const select = document.getElementById('tuneSelect');
+  if (!select) return;
+  [...TUNE_LIBRARY].sort((a, b) => a.title.localeCompare(b.title)).forEach(tune => {
+    const opt = document.createElement('option');
+    opt.value = tune.id;
+    opt.textContent = tune.title;
+    select.appendChild(opt);
   });
 }
 renderTunes();
