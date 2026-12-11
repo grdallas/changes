@@ -867,8 +867,8 @@
 
   <label id="leadSheetDropzone" for="leadSheetFileInput" class="lead-sheet-dropzone" style="margin-top: 12px;"
          ondragover="handleLeadSheetDragOver(event)" ondragleave="handleLeadSheetDragLeave(event)" ondrop="handleLeadSheetDrop(event)">
-    <span class="lead-sheet-dropzone-text">Or drop a photo of a lead sheet here, or click to choose one</span>
-    <input type="file" id="leadSheetFileInput" accept="image/*" style="display:none;" onchange="handleLeadSheetUpload(this.files[0])">
+    <span class="lead-sheet-dropzone-text">Or drop a photo or PDF of a lead sheet here, or click to choose one</span>
+    <input type="file" id="leadSheetFileInput" accept="image/*,application/pdf,.pdf" style="display:none;" onchange="handleLeadSheetUpload(this.files[0])">
   </label>
   <div id="leadSheetStatus" style="display:none; font-size: 0.72rem; color: var(--ink-muted); font-style: italic; margin-bottom: 16px;"></div>
   <div id="leadSheetReview" style="display:none; margin-bottom: 16px; padding: 12px 14px; background: var(--paper); border: 1px solid var(--border);">
@@ -3216,6 +3216,34 @@ function findChunkRepeatReference(sections, chunkStartBar, chunkEndBar, barChord
     return '';
 }
 
+// PDFs: render the first page to an image with pdf.js (loaded from the CDN
+// only when someone drops a PDF), then read it exactly like a photo.
+const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
+const PDFJS_WORKER_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
+let pdfjsLib = null;
+let leadSheetExtraNote = '';
+
+async function pdfFirstPageToImage(file) {
+    if (!pdfjsLib) {
+        pdfjsLib = await import(PDFJS_URL);
+        pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
+    }
+    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
+    const page = await pdf.getPage(1);
+    const base = page.getViewport({ scale: 1 });
+    // Big enough for small chord symbols; the upload step scales it to 2400px anyway.
+    const viewport = page.getViewport({ scale: 2600 / Math.max(base.width, base.height) });
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.round(viewport.width);
+    canvas.height = Math.round(viewport.height);
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#fff'; // PDFs are often transparent; JPEG would turn that black
+    g.fillRect(0, 0, canvas.width, canvas.height);
+    await page.render({ canvasContext: g, viewport }).promise;
+    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+    return { image: new File([blob], 'page1.jpg', { type: 'image/jpeg' }), pages: pdf.numPages };
+}
+
 async function handleLeadSheetUpload(file) {
     const statusEl = document.getElementById('leadSheetStatus');
     const reviewEl = document.getElementById('leadSheetReview');
@@ -3224,8 +3252,9 @@ async function handleLeadSheetUpload(file) {
     leadSheetResult = null;
 
     if (!file) return;
-    if (!file.type.startsWith('image/')) {
-        statusEl.textContent = "That doesn't look like an image file.";
+    const isPdf = file.type === 'application/pdf' || /\.pdf$/i.test(file.name || '');
+    if (!isPdf && !file.type.startsWith('image/')) {
+        statusEl.textContent = "That isn't a photo or a PDF.";
         statusEl.style.display = 'block';
         fileInput.value = '';
         return;
@@ -3233,8 +3262,15 @@ async function handleLeadSheetUpload(file) {
 
     statusEl.textContent = 'Reading chords from photo…';
     statusEl.style.display = 'block';
+    leadSheetExtraNote = '';
 
     try {
+        if (isPdf) {
+            statusEl.textContent = 'Opening the PDF…';
+            const { image, pages } = await pdfFirstPageToImage(file);
+            if (pages > 1) leadSheetExtraNote = `Read page 1 of ${pages}.`;
+            file = image;
+        }
         const base64 = await resizeImageForUpload(file);
 
         // First, ask for the tune's overall form — most standards have a
@@ -3331,7 +3367,7 @@ async function handleLeadSheetUpload(file) {
         const parsed = parseChordListString(chordChunks.join(','));
         if (!parsed.length) throw new Error('Could not read a progression from that photo.');
 
-        leadSheetResult = { parsed, notes: notesParts.join(' ') };
+        leadSheetResult = { parsed, notes: [leadSheetExtraNote, ...notesParts].filter(Boolean).join(' ') };
         renderLeadSheetReview();
         statusEl.style.display = 'none';
     } catch (e) {
