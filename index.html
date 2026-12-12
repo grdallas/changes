@@ -3223,7 +3223,7 @@ renderSaved(); // fills the saved list and the tune menu
 
     // Chords — format: Cm7,F7,Bbmaj7|G7 ("|" splits a bar, "%" holds)
     const chordsParam = params.get('chords');
-    if (chordsParam) applyProgression(parseChordListString(chordsParam));
+    if (chordsParam) applyProgression(parseChordListString(chordsParam, true)); // spelled as written, so it matches the step's text
 
     // Tune — format: ?tune=autumn-leaves (an id from TUNE_LIBRARY). Sets its
     // own tempo unless ?bpm= is also given.
@@ -3237,6 +3237,8 @@ renderSaved(); // fills the saved list and the tune menu
     const feelParam = params.get('feel');
     if (feelParam === 'waltz') { setFeel('swing'); setMeter('3/4'); } // its name before time signatures
     else if (feelParam) setFeel(feelParam);
+
+    if (params.get('tensions') === 'off') toggleTensions();
 })();
 
 // ── AI Progression Generator ──────────────────────────────────────────────
@@ -3266,17 +3268,16 @@ async function generateProgressionFromPrompt() {
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Something went wrong.');
 
-        if (meterFromTune) setMeter('4/4', false);
+        if (METERS[data.result.meter]) setMeter(data.result.meter, false);
+        else if (meterFromTune) setMeter('4/4', false);
         const parsed = parseChordListString(data.result.chords);
         if (!parsed.length) throw new Error('Could not parse a progression from the response.');
         applyProgression(parsed);
         document.getElementById('tuneInfo').textContent = promptText;
         document.getElementById('saveTitleInput').value = promptText.slice(0, 60);
 
-        if (data.result.bpm) {
-            bpm = data.result.bpm;
-            syncTempoControls(bpm);
-        }
+        if (data.result.bpm) commitTempo(data.result.bpm);
+        if (data.result.feel) setFeel(data.result.feel);
         statusEl.textContent = '';
         statusEl.style.display = 'none';
     } catch (e) {
@@ -3441,6 +3442,7 @@ async function handleLeadSheetUpload(file) {
         // open-ended chunk loop with no target and no repeat cross-checks.
         let totalBars = null;
         let sections = [];
+        let chartMeter = null;
         try {
             statusEl.textContent = 'Identifying the tune’s form…';
             const formRes = await fetch(CHANGES_WORKER_URL, {
@@ -3452,6 +3454,7 @@ async function handleLeadSheetUpload(file) {
             if (formData.ok) {
                 totalBars = formData.result.totalBars;
                 sections = formData.result.sections;
+                chartMeter = formData.result.meter;
             }
         } catch (e) {
             // Non-fatal — proceed without the form scaffold.
@@ -3521,10 +3524,11 @@ async function handleLeadSheetUpload(file) {
             notesParts.push(`Stopped after ${LEAD_SHEET_CHUNK_SIZE * LEAD_SHEET_MAX_CHUNKS} measures (safety limit) — there may be more chart after this.`);
         }
 
-        const parsed = parseChordListString(chordChunks.join(','));
+        const chords = chordChunks.join(',');
+        const parsed = parseChordListString(chords);
         if (!parsed.length) throw new Error('Could not read a progression from that photo.');
 
-        leadSheetResult = { parsed, notes: [leadSheetExtraNote, ...notesParts].filter(Boolean).join(' ') };
+        leadSheetResult = { parsed, chords, meter: chartMeter, notes: [leadSheetExtraNote, ...notesParts].filter(Boolean).join(' ') };
         renderLeadSheetReview();
         statusEl.style.display = 'none';
     } catch (e) {
@@ -3556,8 +3560,9 @@ function renderLeadSheetReview() {
 
 function applyLeadSheetResult() {
     if (!leadSheetResult) return;
-    if (meterFromTune) setMeter('4/4', false);
-    applyProgression(leadSheetResult.parsed); // tempo stays the player's
+    if (METERS[leadSheetResult.meter]) setMeter(leadSheetResult.meter, false);
+    else if (meterFromTune) setMeter('4/4', false);
+    applyProgression(parseChordListString(leadSheetResult.chords)); // again, now that the meter is set; tempo stays the player's
     discardLeadSheetResult();
 }
 
