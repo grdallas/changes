@@ -76,33 +76,6 @@
 
 
 
-  /* CHORD FILTER BUTTONS */
-  .chord-filter-btn {
-    padding: 10px 18px;
-    background: transparent;
-    border: 1.5px solid var(--border);
-    border-radius: 0;
-    color: var(--ink-muted);
-    font-family: var(--font-body);
-    font-size: 0.72rem;
-    letter-spacing: 0.08em;
-    cursor: pointer;
-    transition: all 0.12s;
-    white-space: nowrap;
-  }
-
-  .chord-filter-btn:hover {
-    border-color: var(--ink);
-    color: var(--ink);
-  }
-
-  .chord-filter-btn.active {
-    background: var(--ink);
-    color: var(--paper);
-    border-color: var(--ink);
-  }
-
-
   /* Three bands, top to bottom: what to play (source), how it's played
      (player), and the chart itself. */
   .label {
@@ -131,7 +104,7 @@
   }
 
   /* PLAYER — one row. Drums, bass and piano have no switches: they come
-     with the feel. */
+     with the feel. Tensions is how the piano voices the chords. */
   .player {
     display: flex;
     flex-wrap: wrap;
@@ -142,7 +115,8 @@
     border-top: 1px solid var(--border);
     border-bottom: 1px solid var(--border);
   }
-  .player #btnMetronome { margin-left: auto; height: 32px; }
+  .player .toggle { height: 32px; }
+  .player #btnTensions { margin-left: auto; }
 
   .btn-play-stop {
     width: 40px;
@@ -307,30 +281,30 @@
   .chart-line {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    border-left: 1px solid var(--ink);
     margin-bottom: 14px;
   }
 
   .bar {
     position: relative;
     border-right: 1px solid var(--ink);
-    padding: 20px 10px 12px 12px;
     min-height: 74px;
+    min-width: 0;
     display: flex;
-    align-items: center;
-    gap: 8px;
-    cursor: pointer;
     user-select: none;
-    transition: background 0.12s;
   }
-  .bar:hover { background: var(--paper-dark); }
-  .bar:hover .chord-sym { color: var(--amber); }
-  .bar.active {
-    background: var(--paper-dark);
-    box-shadow: inset 0 -3px 0 var(--amber);
+  .bar:first-child { border-left: 1px solid var(--ink); }
+  .bar.active { background: var(--paper-dark); box-shadow: inset 0 -3px 0 var(--amber); }
+  .bar.repeat-end { border-right-color: transparent; }
+  /* The end of a section: a second thin line just inside the bar line. */
+  .bar.dbl:not(.repeat-end)::after {
+    content: '';
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 3px;
+    border-left: 1px solid var(--ink);
+    pointer-events: none;
   }
-  .bar.repeat-start { padding-left: 24px; }
-  .bar.repeat-end { padding-right: 24px; border-right-color: transparent; }
 
   .bar-number {
     position: absolute;
@@ -342,6 +316,69 @@
   }
   .bar.repeat-start .bar-number { left: 19px; }
 
+  /* Time signature, stacked like on paper */
+  .tsig {
+    position: absolute;
+    top: 50%;
+    left: 8px;
+    transform: translateY(calc(-50% + 4px));
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 1.15rem;
+    line-height: 0.86;
+    pointer-events: none;
+  }
+  .repeat-start .tsig { left: 19px; }
+
+  /* Beats: each one lights up under the mouse and opens when clicked. The
+     chords sit on top, starting at the beat they fall on. */
+  .beats {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    margin: 0 5px 0 8px;
+  }
+  .repeat-start .beats { margin-left: 18px; }
+  .new-meter .beats { margin-left: 24px; }
+  .repeat-start.new-meter .beats { margin-left: 34px; }
+  .repeat-end .beats { margin-right: 18px; }
+  .beat {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: none;
+    cursor: text;
+  }
+  .beat:hover { background: rgba(196, 83, 28, 0.16); box-shadow: inset 0 -3px 0 var(--amber); }
+  .beat:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+  .chord-at {
+    position: absolute;
+    top: 8px;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    padding-left: 2px;
+    pointer-events: none;
+  }
+  .simile {
+    position: absolute;
+    top: calc(50% - 6px);
+    left: calc(50% - 12px);
+    width: 24px;
+    fill: var(--ink-muted);
+    stroke: var(--ink-muted);
+    stroke-width: 0;
+    pointer-events: none;
+  }
+  .simile path { stroke-width: 2.5; }
+  .bad { color: #8b2020; }
+  .chord-sym.bad { color: #8b2020; font-size: 1.1rem; text-decoration: underline dotted; text-underline-offset: 4px; }
+
+
   .chord-sym {
     font-family: var(--font-display);
     font-weight: 900;
@@ -351,7 +388,6 @@
     white-space: nowrap;
     transition: color 0.12s;
   }
-  .chord-sym.long { font-size: clamp(1.1rem, 4.4vw, 1.7rem); }
   .chord-sym .acc {
     font-size: 0.8em;
     vertical-align: 0.22em;
@@ -373,12 +409,6 @@
     vertical-align: 0.95em;
     margin-left: 2px;
   }
-  .bar.split .chord-sym {
-    flex: 1 1 0;
-    min-width: 0;
-    font-size: clamp(1rem, 3.8vw, 1.5rem);
-  }
-
   /* Repeat barline: thick line, thin line, two dots. The end sign is the
      same element mirrored. */
   .rpt {
@@ -396,27 +426,40 @@
   .rpt-start { left: -1px; }
   .rpt-end { right: -1px; transform: scaleX(-1); }
 
-  /* Sits at a bar's right edge — hovering it (or the bar generally, at
-     lower opacity as a hint) inserts a new bar right after this one. */
-  .insert-bar-zone {
-    position: absolute;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    width: 15px;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: var(--green);
-    font-size: 1rem;
-    font-weight: 700;
-    opacity: 0;
-    background: transparent;
-    transition: opacity 0.12s, background 0.12s;
+  /* The open bar: widened in place, or under its line when space is tight */
+  .bar.open { background: var(--active-bg); box-shadow: inset 0 0 0 2px var(--amber); }
+  .bar.wide .tsig { display: none; }
+  .editor { flex: 1; min-width: 0; }
+  .bar.wide .editor { padding: 20px 10px 10px; }
+  .bar.wide.repeat-start .editor { padding-left: 22px; }
+  .bar.wide.repeat-end .editor { padding-right: 22px; }
+  .cells {
+    display: grid;
+    grid-template-columns: repeat(var(--across), minmax(0, 1fr));
+    gap: 6px 0;
   }
-  .bar:hover .insert-bar-zone { opacity: 0.45; }
-  .insert-bar-zone:hover { opacity: 1; background: rgba(60,107,74, 0.22); }
+  .cell { padding: 0 5px; border-left: 1px dashed var(--border); }
+  .cell:first-child { border-left-color: transparent; }
+  .cell input {
+    width: 100%;
+    height: 32px;
+    padding: 0 5px;
+    border: 1px solid var(--border);
+    border-radius: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 0.88rem;
+    user-select: text;
+  }
+  .cell input:focus { outline: none; border-color: var(--amber); box-shadow: 0 0 0 2px rgba(196, 83, 28, 0.2); }
+  .reading { height: 30px; display: flex; align-items: center; padding-left: 2px; overflow: hidden; white-space: nowrap; }
+  .reading .chord-sym { font-size: 1.25rem; }
+  .reading .note { font-size: 0.68rem; color: var(--ink-faint); }
+  .reading .note.bad { color: #8b2020; }
+  .open-tools { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; padding: 0 5px; }
+  .open-tools .menu { height: 28px; padding: 0 24px 0 8px; border-width: 1px; border-color: var(--border); background-position: right 8px center; font-size: 0.8rem; }
+  .open-tools .sq-btn:last-child { margin-left: auto; background: var(--ink); border-color: var(--ink); color: var(--paper); }
 
   .menu {
     appearance: none;
@@ -434,8 +477,8 @@
   .menu:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
   .tune-select { width: 210px; }
   .feel-group { display: flex; align-items: center; gap: 8px; margin-left: 4px; }
-  .feel-group .menu { height: 32px; border-width: 1px; border-color: var(--border); }
-  .feel-group .menu:hover { border-color: var(--ink); }
+  .player .menu { height: 32px; border-width: 1px; border-color: var(--border); }
+  .player .menu:hover { border-color: var(--ink); }
   .tune-info {
     min-width: 0;
     font-size: 0.78rem;
@@ -576,9 +619,6 @@
     white-space: nowrap;
   }
 
-  .saved-chord-pill .root { font-weight: 500; }
-  .saved-chord-pill .quality { color: var(--ink-muted); font-size: 0.62rem; }
-
   .btn-delete {
     width: 28px;
     height: 28px;
@@ -590,139 +630,9 @@
   }
   .btn-delete:hover { color: var(--amber); }
 
-  /* ── CHORD PICKER MODAL ─────────────────────────────────────────── */
-  .picker-overlay {
-    display: none;
-    position: fixed;
-    inset: 0;
-    background: rgba(23,21,18,0.25);
-    z-index: 100;
-    align-items: flex-start; /* openPicker() sets the modal's top, next to the bar */
-    justify-content: center;
-  }
-  .picker-overlay.open { display: flex; }
-
-  .picker-modal {
-    background: var(--paper);
-    border: 1.5px solid var(--border);
-    border-radius: 0;
-    width: calc(100% - 24px);
-    max-width: 560px;
-    padding: 16px 20px 20px;
-    box-shadow: 0 8px 40px rgba(23,21,18,0.25);
-    max-height: 88vh;
-    overflow-y: auto;
-  }
-
-  .picker-header {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 16px;
-  }
-
-  .picker-title {
-    font-size: 0.62rem;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--ink-muted);
-  }
-
-  .picker-preview {
-    font-family: var(--font-body);
-    font-size: 1.15rem;
-    font-weight: 700;
-    color: var(--amber);
-  }
-
-  .picker-close {
-    background: none;
-    border: 1px solid var(--border);
-    border-radius: 0;
-    width: 28px;
-    height: 28px;
-    cursor: pointer;
-    font-size: 0.85rem;
-    color: var(--ink-muted);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
-  .picker-close:hover { border-color: var(--ink); color: var(--ink); }
-
-  .picker-section-label {
-    font-size: 0.58rem;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    font-weight: 700;
-    color: var(--amber);
-    margin: 14px 0 7px;
-  }
-
-  /* Chord names keep their case: capitals would turn Cm into CM. */
-  .picker-section-label span { text-transform: none; letter-spacing: 0.04em; }
-
-  .picker-actions {
-    display: flex;
-    gap: 8px;
-    margin-top: 18px;
-  }
-
-  .btn-picker-random {
-    flex: 1;
-    padding: 11px;
-    background: transparent;
-    border: 1.5px solid var(--amber);
-    border-radius: 0;
-    color: var(--amber);
-    font-family: var(--font-body);
-    font-size: 0.68rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: all 0.12s;
-  }
-  .btn-picker-random:hover { background: var(--accent-light); }
-
-  .btn-picker-delete {
-    padding: 11px;
-    background: transparent;
-    border: 1.5px solid var(--ink-faint);
-    border-radius: 0;
-    color: var(--ink-faint);
-    font-family: var(--font-body);
-    font-size: 0.68rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: all 0.12s;
-    white-space: nowrap;
-  }
-  .btn-picker-delete:hover { background: var(--accent-light); border-color: var(--amber); color: var(--amber); }
-  .btn-picker-delete:disabled { opacity: 0.4; cursor: not-allowed; }
-  .btn-picker-delete:disabled:hover { background: transparent; border-color: var(--ink-faint); color: var(--ink-faint); }
-
-  .btn-picker-done {
-    flex: 1;
-    padding: 11px;
-    background: var(--ink);
-    border: 1.5px solid var(--ink);
-    border-radius: 0;
-    color: var(--paper);
-    font-family: var(--font-body);
-    font-size: 0.68rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: all 0.12s;
-  }
-  .btn-picker-done:hover { background: var(--amber); border-color: var(--amber); }
-
-
     /* ── Embed overrides ── */
     body { padding: 0; margin: 0; background: var(--paper); min-height: unset; }
     .app { padding: 0.75rem; max-width: 100%; border: none; box-shadow: none; }
-    .chord-filter-btn { font-size: 0.72rem; padding: 4px 8px; }
     .app { max-width: 900px; }
 
     /* Floating panel (about 416px) and phones */
@@ -742,14 +652,25 @@
         background: var(--paper);
       }
       .player .label { display: none; }
-      .player #btnMetronome { padding: 0 8px; }
+      .player .toggle { padding: 0 8px; }
       .sq-btn { min-width: 32px; height: 32px; }
+    }
+    @media (max-width: 659px) {
+      .editor { order: 1; grid-column: 1 / -1; padding: 12px 6px 10px; background: var(--active-bg); box-shadow: inset 0 0 0 2px var(--amber); }
+      .cell input { font-size: 1rem; } /* 16px, or iPhones zoom in on focus */
+      .open-tools .menu { height: 32px; }
+      .open-tools .sq-btn { padding: 0 6px; }
+    }
+    /* Play, tempo, time and click on one row; feel and tensions under them. */
+    @media (max-width: 559px) {
+      .player::before { content: ''; order: 2; flex-basis: 100%; height: 0; margin-bottom: -8px; }
+      .player #btnMetronome { order: 1; margin-left: auto; }
+      .player .feel-group, .player #btnTensions { order: 3; }
     }
     @media (max-width: 430px) {
       .tempo-bpm-label { display: none; }
       .player { gap: 6px; }
       .player .btn-play-stop { width: 36px; height: 36px; }
-      .player #btnMetronome { padding: 0 6px; }
       .player .tempo-group { gap: 4px; }
       .player input.tempo-input { width: 2.7ch; margin-right: 4px; }
       .feel-group { margin-left: 0; }
@@ -765,6 +686,7 @@
   <div class="source">
     <select id="tuneSelect" class="menu tune-select" aria-label="Tune" onchange="pickFromMenu(this.value)">
       <option value="">Choose a tune…</option>
+      <option value="blank">Blank chart</option>
     </select>
     <div class="gen-row">
       <input type="text" id="aiProgressionPrompt" class="text-input-field" aria-label="Describe the changes you want" placeholder="ii–Vs falling in whole steps" onkeydown="if(event.key==='Enter') generateProgressionFromPrompt();">
@@ -794,15 +716,16 @@
       <button class="sq-btn" onclick="stepTempo(-5)" title="−5 bpm" aria-label="Slower">−</button>
       <button class="sq-btn" onclick="stepTempo(5)" title="+5 bpm" aria-label="Faster">+</button>
     </div>
+    <select id="meterSelect" class="menu" aria-label="Time signature" onchange="setMeter(this.value)"></select>
     <label class="feel-group"><span class="label">Feel</span>
       <select id="feelSelect" class="menu" onchange="setFeel(this.value)">
         <option value="swing">Swing</option>
         <option value="two">Two-feel</option>
         <option value="bossa">Bossa nova</option>
         <option value="even8">Even 8ths</option>
-        <option value="waltz">Jazz waltz</option>
       </select>
     </label>
+    <button class="sq-btn toggle active" id="btnTensions" onclick="toggleTensions()" title="On: the piano adds 9ths, 13ths and alterations. Off: only what's written.">Tensions</button>
     <button class="sq-btn toggle" id="btnMetronome" onclick="toggleMetronome()" title="Metronome click on or off">Click</button>
   </div>
 
@@ -851,78 +774,48 @@
 
 <div class="drop-overlay" id="dropOverlay">Drop to read the changes</div>
 
-<!-- Chord Picker Modal -->
-<div class="picker-overlay" id="chordPicker" onclick="handleOverlayClick(event)">
-  <div class="picker-modal" onclick="event.stopPropagation()">
-    <div class="picker-header">
-      <span class="picker-title">Edit Chord</span>
-      <span class="picker-preview" id="pickerPreview">—</span>
-      <button class="picker-close" onclick="closePicker()">✕</button>
-    </div>
-
-    <div class="picker-section-label">First half — currently <span id="pickerFirstCurrent">—</span></div>
-    <div style="display:flex; gap:8px; margin-bottom:6px;">
-      <input type="text" id="pickerFirstInput" class="text-input-field" placeholder="e.g. Cmaj7#11, Bb7b9, Am6/9" style="flex:1;" onkeydown="if(event.key==='Enter') pickerApplyFirst();">
-      <button class="chord-filter-btn" onclick="pickerApplyFirst()">Set</button>
-    </div>
-    <div id="pickerFirstStatus" style="display:none; font-size:0.68rem; color:var(--ink-muted); font-style:italic; margin-bottom:10px;"></div>
-
-    <div class="picker-section-label">Second half — currently <span id="pickerSecondCurrent">no split</span></div>
-    <div style="display:flex; gap:8px; margin-bottom:6px;">
-      <input type="text" id="pickerSecondInput" class="text-input-field" placeholder="leave blank for one chord all bar" style="flex:1;" onkeydown="if(event.key==='Enter') pickerApplySecond();">
-      <button class="chord-filter-btn" onclick="pickerApplySecond()">Set</button>
-    </div>
-    <div id="pickerSecondStatus" style="display:none; font-size:0.68rem; color:var(--ink-muted); font-style:italic; margin-bottom:10px;"></div>
-
-    <div class="picker-actions">
-      <button class="btn-picker-delete" id="pickerDeleteBtn" onclick="deleteBar(pickerIndex)">✕ Delete Bar</button>
-      <button class="btn-picker-random" onclick="pickerRandom()">↺ Random</button>
-      <button class="btn-picker-done" onclick="closePicker()">Done</button>
-    </div>
-  </div>
-</div>
-
 <script>
 const ROOTS = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
 const ROOTS_FLAT = ['C','D♭','D','E♭','E','F','G♭','G','A♭','A','B♭','B'];
 const ROOTS_PLAIN = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
 
 // `symbol` is how the quality is written everywhere it's shown, lead-sheet
-// style (Dm7, G7, Cmaj7, B°7); `display` is the older spelled-out label.
+// style (Dm7, G7, Cmaj7, B°7). Anything not listed is added the first time
+// it's read (see qualityFor).
 const QUALITIES = [
-  { name: 'Maj',    display: 'maj', symbol: '',     weight: 8, category: 'triad' },
-  { name: 'min',    display: 'min', symbol: 'm',     weight: 8, category: 'triad' },
-  { name: '7',      display: 'dom7', symbol: '7',    weight: 7, category: '7th' },
-  { name: 'Maj7',   display: 'maj7', symbol: 'maj7',    weight: 6, category: '7th' },
-  { name: 'min7',   display: 'min7', symbol: 'm7',    weight: 6, category: '7th' },
-  { name: 'ø7',     display: 'ø7', symbol: 'ø7',      weight: 3, category: '7th' },
-  { name: 'dim7',   display: 'dim7', symbol: '°7',    weight: 2, category: '7th' },
-  { name: 'mMaj7',  display: 'mMaj7', symbol: 'm(maj7)',   weight: 2, category: '7th' },
-  { name: 'Maj7♯11',display: 'Maj7♯11', symbol: 'maj7♯11', weight: 2, category: '7th' },
-  { name: '9',      display: 'dom9', symbol: '9',    weight: 3, category: 'extended' },
-  { name: 'Maj9',   display: 'maj9', symbol: 'maj9',    weight: 3, category: 'extended' },
-  { name: 'min9',   display: 'min9', symbol: 'm9',    weight: 3, category: 'extended' },
-  { name: 'Aug',    display: 'aug', symbol: '+',     weight: 1, category: 'triad' },
-  { name: 'Sus4',   display: 'sus4', symbol: 'sus4',    weight: 2, category: 'triad' },
-  { name: 'Sus2',   display: 'sus2', symbol: 'sus2',    weight: 2, category: 'triad' },
-  { name: '13',     display: 'dom13', symbol: '13',   weight: 2, category: 'extended' },
-  { name: 'min11',  display: 'min11', symbol: 'm11',   weight: 2, category: 'extended' },
-  { name: '7alt',   display: 'alt', symbol: '7alt',     weight: 2, category: '7th' },
+  { name: 'Maj', symbol: '', weight: 8 },
+  { name: 'min', symbol: 'm', weight: 8 },
+  { name: '7', symbol: '7', weight: 7 },
+  { name: 'Maj7', symbol: 'maj7', weight: 6 },
+  { name: 'min7', symbol: 'm7', weight: 6 },
+  { name: 'ø7', symbol: 'ø7', weight: 3 },
+  { name: 'dim7', symbol: '°7', weight: 2 },
+  { name: 'mMaj7', symbol: 'm(maj7)', weight: 2 },
+  { name: 'Maj7♯11', symbol: 'maj7♯11', weight: 2 },
+  { name: '9', symbol: '9', weight: 3 },
+  { name: 'Maj9', symbol: 'maj9', weight: 3 },
+  { name: 'min9', symbol: 'm9', weight: 3 },
+  { name: 'Aug', symbol: '+', weight: 1 },
+  { name: 'Sus4', symbol: 'sus4', weight: 2 },
+  { name: 'Sus2', symbol: 'sus2', weight: 2 },
+  { name: '13', symbol: '13', weight: 2 },
+  { name: 'min11', symbol: 'm11', weight: 2 },
+  { name: '7alt', symbol: '7alt', weight: 2 },
   // Tensions/alterations — a real, professional-level vocabulary rather
   // than just the base 7th/extended qualities above.
-  { name: '7♭9',     display: '7♭9', symbol: '7♭9',     weight: 2, category: 'altered' },
-  { name: '7♯9',     display: '7♯9', symbol: '7♯9',     weight: 2, category: 'altered' },
-  { name: '7♯11',    display: '7♯11', symbol: '7♯11',    weight: 2, category: 'altered' },
-  { name: '9♯11',    display: '9♯11', symbol: '9♯11',    weight: 2, category: 'extended' },
-  { name: '13♯11',   display: '13♯11', symbol: '13♯11',   weight: 1, category: 'extended' },
-  { name: '7♯5',     display: '7♯5', symbol: '7♯5',     weight: 1, category: 'altered' },
-  { name: 'Maj7♯5',  display: 'maj7♯5', symbol: 'maj7♯5',  weight: 1, category: '7th' },
-  { name: 'Maj9♯11', display: 'maj9♯11', symbol: 'maj9♯11', weight: 2, category: 'extended' },
-  { name: 'm6/9',    display: 'm6/9', symbol: 'm6/9',    weight: 2, category: 'extended' },
-  { name: 'mMaj9',   display: 'mMaj9', symbol: 'm(maj9)',   weight: 1, category: 'extended' },
-  { name: 'ø9',      display: 'ø9', symbol: 'ø9',      weight: 1, category: 'extended' },
-  { name: '9sus4',   display: '9sus4', symbol: '9sus4',   weight: 1, category: 'extended' },
-  { name: '13sus4',  display: '13sus4', symbol: '13sus4',  weight: 1, category: 'extended' },
+  { name: '7♭9', symbol: '7♭9', weight: 2 },
+  { name: '7♯9', symbol: '7♯9', weight: 2 },
+  { name: '7♯11', symbol: '7♯11', weight: 2 },
+  { name: '9♯11', symbol: '9♯11', weight: 2 },
+  { name: '13♯11', symbol: '13♯11', weight: 1 },
+  { name: '7♯5', symbol: '7♯5', weight: 1 },
+  { name: 'Maj7♯5', symbol: 'maj7♯5', weight: 1 },
+  { name: 'Maj9♯11', symbol: 'maj9♯11', weight: 2 },
+  { name: 'm6/9', symbol: 'm6/9', weight: 2 },
+  { name: 'mMaj9', symbol: 'm(maj9)', weight: 1 },
+  { name: 'ø9', symbol: 'ø9', weight: 1 },
+  { name: '9sus4', symbol: '9sus4', weight: 1 },
+  { name: '13sus4', symbol: '13sus4', weight: 1 },
 ];
 
 // Build weighted pool
@@ -1202,11 +1095,14 @@ let voiceLeadPrev = null;
 function chordRoleNotes(rootIdx, qualityName) {
   const intervals = CHORD_VOICINGS[qualityName] || [0, 4, 7];
   const has7 = intervals.some(i => i === 10 || i === 11);
+  // With a written tension the bass has the root, so the 5th outranks it —
+  // except next to a ♯11, where the 5th would rub.
+  const tension = intervals.some(i => i >= 13), sharp11 = intervals.includes(18);
   const rank = i => {
     if (i === 3 || i === 4) return 0;                        // 3rd
     if (i === 5 || i === 2) return 0.5;                      // sus note stands in for the 3rd
     if (i === 10 || i === 11 || (i === 9 && !has7)) return 1; // 7th (or 6th / ♭♭7)
-    if (i === 0 || i === 12) return 2;                       // root
+    if (i === 0 || i === 12) return tension && !sharp11 ? 6 : 2; // root
     if ([6, 8, 13, 15, 18].includes(i)) return 3;            // alterations
     if (i === 7) return 5;                                   // 5th
     return 4;                                                // 9, 11, 13
@@ -1214,7 +1110,7 @@ function chordRoleNotes(rootIdx, qualityName) {
   const seen = new Set();
   return intervals
     .map(i => ({ i, r: rank(i) }))
-    .sort((a, b) => a.r - b.r)
+    .sort((a, b) => a.r - b.r || b.i - a.i) // a 13 before its 9
     .filter(({ i }) => { const pc = i % 12; if (seen.has(pc)) return false; seen.add(pc); return true; })
     .slice(0, 4)
     .map(({ i }) => (rootIdx + i) % 12);
@@ -1250,6 +1146,9 @@ function voiceLeadChord(rootIdx, qualityName) {
     let score = Math.abs(avg - VL_CENTER) * 0.6;
     // Close intervals sound muddy low on the piano.
     if (v[0] < 53 && v[1] - v[0] < 5) score += 4;
+    // So does a minor 9th between voices, or a half step at the top.
+    if (v.some((a, i) => v.some((b, j) => j > i && b - a === 13))) score += 8;
+    if (v[v.length - 1] - v[v.length - 2] === 1) score += 3;
     if (voiceLeadPrev) {
       // Movement: each new note to the nearest note of the last chord.
       score += v.reduce((sum, n) => sum + Math.min(...voiceLeadPrev.map(p => Math.abs(p - n))), 0);
@@ -1266,19 +1165,37 @@ function voiceLeadChord(rootIdx, qualityName) {
 // follows a half-diminished ii (Aø7 → D7), is a minor-key V: it takes ♭9
 // and ♭13, never the natural 9 or 13. Such chords are voiced under the
 // stand-in quality 'V-minor' (see TWO_HAND and CHORD_SCALE_FOR).
-const MINOR_FAMILY = /^(min|m6|mMaj|ø|dim)/;
+const MINOR_FAMILY = /^(m(?!aj)|ø|°|dim)/;
 function voiceQuality(c) {
   const q = c.quality.name;
   if (q !== '7' && q !== '7♭9') return q;
-  const flat = [];
-  progression.forEach(bar => { flat.push(bar); if (bar.second) flat.push(bar.second); });
-  const i = flat.indexOf(c);
+  const flat = progression.flatMap(playableChords);
+  const i = flat.indexOf(c), n = flat.length;
   if (i < 0) return q;
-  const next = flat[(i + 1) % flat.length], prev = flat[(i - 1 + flat.length) % flat.length];
+  // The neighbours that differ: two bars of D7 before Gm7 are one V.
+  let k = 1;
+  while (k < n && sameChord(flat[(i + k) % n], c)) k++;
+  const next = flat[(i + k) % n];
+  k = 1;
+  while (k < n && sameChord(flat[(i - k + n) % n], c)) k++;
+  const prev = flat[(i - k + n) % n];
   const resolvesToMinor = next.root === (c.root + 5) % 12 && MINOR_FAMILY.test(next.quality.name);
   const afterHalfDim = prev.root === (c.root + 7) % 12 && prev.quality.name.startsWith('ø');
   return resolvesToMinor || afterHalfDim ? 'V-minor' : q;
 }
+
+// ── Tensions on or off ──────────────────────────────────────────────────
+// On, the piano colours the chords itself (a 9 and 13 on a plain 7, ♭9 and
+// ♭13 on a minor-key V). Off, it plays only what the symbol says: Dm7 is
+// D F A C, and G7♭9 still has its ♭9 because it's written.
+let tensionsOn = true;
+
+function toggleTensions() {
+  tensionsOn = !tensionsOn;
+  document.getElementById('btnTensions').classList.toggle('active', tensionsOn);
+}
+
+function compQuality(c) { return tensionsOn ? voiceQuality(c) : c.quality.name; }
 
 // ── Two-hand piano voicings ─────────────────────────────────────────────
 // The standard jazz-piano layout: left hand plays the guide tones (3rd and
@@ -1356,7 +1273,7 @@ function pickVoicing(cands, prev, center, weight) {
 }
 
 function twoHandVoicing(rootIdx, qualityName) {
-  const shape = TWO_HAND[qualityName];
+  const shape = tensionsOn && TWO_HAND[qualityName];
   if (!shape) return voiceLeadChord(rootIdx, qualityName);
   const pc = i => (rootIdx + i) % 12;
   const lh = pickVoicing(closeStackings(shape.lh.map(pc), LH_LOWEST, LH_HIGHEST_BOTTOM),
@@ -1490,45 +1407,6 @@ function pickFigure(list) {
   return fig;
 }
 
-// Schedules one bar of comping starting at barStart.
-function scheduleCompBar(chord, upcoming, barStart, beatSec) {
-  const swing = feelSwing();
-  const pushedIn = compPushedIntoBar;
-  compPushedIntoBar = false;
-  const hits = []; // { pos, root, quality, len, vel }
-
-  if (chord.second) {
-    const fig = pickFigure(pushedIn ? COMP_SPLIT_AFTER_PUSH : COMP_SPLIT);
-    fig.hits.forEach(([code, which, len, vel]) => {
-      const c = which === 'a' ? chord : chord.second;
-      hits.push({ pos: compPos(code, swing), root: c.root, quality: voiceQuality(c), len, vel });
-    });
-  } else {
-    const fig = pickFigure(pushedIn ? COMP_AFTER_PUSH : COMP_FIGURES);
-    fig.hits.forEach(([code, len, vel]) => {
-      hits.push({ pos: compPos(code, swing), root: chord.root, quality: voiceQuality(chord), len, vel });
-    });
-    // Now and then, push the next chord in on the "and" of 4 — only into a
-    // new chord, and only if nothing in this bar already sits that late.
-    const nextIsNew = upcoming && (upcoming.root !== chord.root || upcoming.quality.name !== chord.quality.name);
-    const lastPos = hits.length ? hits[hits.length - 1].pos : 0;
-    if (nextIsNew && lastPos < 3 && Math.random() < 0.3) {
-      hits.push({ pos: 3 + swing, root: upcoming.root, quality: voiceQuality(upcoming), len: 1.6, vel: 0.9 });
-      compPushedIntoBar = true;
-    }
-  }
-
-  hits.forEach((h, i) => {
-    // End each hit a little before the next one; the last one ends with the
-    // bar unless it's the push into the next bar.
-    const isPush = compPushedIntoBar && i === hits.length - 1;
-    const limit = i < hits.length - 1 ? hits[i + 1].pos - h.pos - 0.1 : (isPush ? h.len : 4 - h.pos - 0.05);
-    const lenBeats = Math.min(h.len, limit);
-    const jitter = (Math.random() - 0.5) * 0.01;
-    playCompHit(h.root, h.quality, barStart + h.pos * beatSec + jitter, lenBeats * beatSec, h.vel);
-  });
-}
-
 // ── Chord scales ─────────────────────────────────────────────────────────
 // Scale for each chord quality (semitones above the root), used by the bass
 // lines. Qualities not listed (dim7, aug, maj7#5) use their chord tones.
@@ -1579,10 +1457,9 @@ function playMetronomeClick(isDownbeat, startAt) {
 }
 
 // ── State ─────────────────────────────────────────────────────────────
-let chordCount = 8;
-let progression = [];
+let progression = []; // the chart, a list of bars (see "Bars" below)
 let isPlaying = false;
-let currentBeat = -1;
+let currentBar = -1; // the bar being heard
 let schedulerTimer = null; // setInterval that tops up the audio-clock queue (see startLoop)
 let displayTimers = []; // setTimeouts that move the grid highlight when each bar is actually heard
 let playGeneration = 0; // bumps on every start/stop so a slow async start can tell it was cancelled
@@ -1592,273 +1469,595 @@ let bpm = 180;
 // progressions, so it stays as-is even though the display name moved on.
 let savedProgressions = JSON.parse(localStorage.getItem('chordLooper_saved') || '[]');
 let metronomeEnabled = false;
-let metronomeBeat = 0; // Track quarter note within the bar
 let useFlats = true; // note spelling for display only — root pitch classes are unaffected
 
-function noteNames() { return useFlats ? ROOTS_FLAT : ROOTS; }
+// ── Reading chord symbols ────────────────────────────────────────────────
+// One reader for everything: typed chords, the tune library, ?chords= links,
+// Generate and lead sheets. It takes the ways people actually write a chord
+// (C-7, Cmi7, CΔ, C^7, C7(b9), Cø, Cm7b5, C7sus, D/C…) and turns them into
+// one spelling. It never guesses: text it can't read comes back as null.
+const MAJOR_WORD = /^(?:[Mm][Aa][Jj][Oo][Rr]|[Mm][Aa][Jj]|[Mm][Aa](?!dd)|M(?![Ii])|[Δ△▲^]|j(?=\d|$))/;
+const ALTERATION_ORDER = ['b5', '#5', 'b9', '#9', '#11', 'b13'];
+const NATURAL_PC = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 
-// A chord typed with an explicit accidental (spelling: 'sharp'/'flat', set in
-// pickerParseTyped) keeps that exact spelling regardless of the page-wide
-// toggle. Chords with no override — randomized, AI-generated, transcribed —
-// fall through to the global setting as before.
-function chordRootName(chord) {
-  if (chord.spelling === 'sharp') return ROOTS[chord.root];
-  if (chord.spelling === 'flat') return ROOTS_FLAT[chord.root];
-  return noteNames()[chord.root];
+function readNote(letter, accidental) {
+  const pc = (NATURAL_PC[letter.toUpperCase()] + (accidental === '#' ? 1 : accidental === 'b' ? -1 : 0) + 12) % 12;
+  // A typed accidental is kept even if the page is set to the other one.
+  return { pc, spelling: accidental === '#' ? 'sharp' : accidental === 'b' ? 'flat' : undefined };
+}
+
+function readChord(raw) {
+  const text = String(raw).replace(/♭/g, 'b').replace(/♯/g, '#').replace(/\s*flat/gi, 'b').replace(/\s*sharp/gi, '#').trim();
+  const head = text.match(/^([A-Ga-g])([b#]?)(.*)$/);
+  if (!head) return null;
+  let rest = head[3].replace(/[()[\]\s,]/g, '');
+  const root = readNote(head[1], head[2]);
+  const eat = re => { const m = rest.match(re); if (m) rest = rest.slice(m[0].length); return m; };
+
+  let bass = null;
+  const slash = rest.match(/\/([A-Ga-g])([b#]?)$/);
+  if (slash) { bass = readNote(slash[1], slash[2]); rest = rest.slice(0, -slash[0].length); }
+
+  // The family: major, minor, half-diminished, diminished, augmented.
+  let kind = '', num = '', sus = '', alt = false, add = '', alts = [];
+  let majWord = eat(MAJOR_WORD);
+  if (!majWord) {
+    if (eat(/^(?:minor|min|mi|m|-)/i)) kind = 'm';
+    else if (eat(/^(?:half-?dim(?:inished)?|h|ø|∅)/i)) kind = 'ø';
+    else if (eat(/^(?:diminished|dim|[o°º])/i)) kind = '°';
+    else if (eat(/^(?:augmented|aug|\+(?!5|9|11))/i)) kind = '+';
+    else if (eat(/^dom(?:inant)?/i)) num = '7';
+    majWord = eat(MAJOR_WORD);
+  }
+  let maj = !!majWord;
+  const first = eat(/^(?:6\/?9|13|11|9|7|6|5|2)/);
+  if (first) num = first[0] === '69' ? '6/9' : first[0];
+  if (num === '2') { num = ''; add = '9'; }
+
+  while (rest) {
+    let m;
+    if ((m = eat(/^sus(?:pended)?([24])?/i))) sus = 'sus' + (m[1] || '4');
+    else if (eat(/^alt(?:ered)?/i)) alt = true;
+    else if ((m = eat(/^add(9|11|13|2|4)/i))) add = { 2: '9', 4: '11' }[m[1]] || m[1];
+    else if ((m = eat(/^([b#+-])(5|9|11|13)/))) alts.push(({ '-': 'b', '+': '#' }[m[1]] || m[1]) + m[2]);
+    else if (eat(/^\+$/)) alts.push('#5');
+    else if ((m = eat(/^(?:13|11|9|7|6)/))) num = num && num !== '6' ? String(Math.max(+num || 0, +m[0])) : m[0]; // C7(9,13), Csus7
+    else return null;
+  }
+  if (alts.some(a => !ALTERATION_ORDER.includes(a))) return null;
+
+  // Different spellings of the same chord become one.
+  if (maj && /^6/.test(num)) maj = false;
+  if (maj && !num && (/[Δ△▲^j]$/.test(majWord[0]) && majWord[0].length === 1 || kind || alts.some(a => a !== '#5'))) num = '7';
+  if (maj && !num) maj = false;
+  if (alt) { num = num || '7'; alts = []; }
+  if (kind === 'm' && !maj && alts.includes('b5')) {
+    if (/^(7|9|11)$/.test(num)) { kind = 'ø'; alts = alts.filter(a => a !== 'b5'); }
+    else if (!num) { kind = '°'; alts = alts.filter(a => a !== 'b5'); }
+  }
+  if (kind === 'ø') { num = num || '7'; alts = alts.filter(a => a !== 'b5'); }
+  if (kind === '+' && num) { kind = ''; alts.push('#5'); }
+  if (!kind && !num && !sus && !add && alts.length === 1 && alts[0] === '#5') { kind = '+'; alts = []; }
+  if (!num && alts.some(a => !a.endsWith('5'))) num = '7'; // C(b9) means C7♭9
+  alts = ALTERATION_ORDER.filter(a => alts.includes(a));
+
+  const glyph = s => s.replace(/b/g, '♭').replace(/#/g, '♯');
+  const number = maj ? (kind === 'm' ? `(maj${num})` : `maj${num}`) : num;
+  const altText = glyph(alts.join(''));
+  const symbol = kind + number + sus + (alt ? 'alt' : '')
+    + (altText && !num && !sus ? `(${altText})` : altText)
+    + (add ? (kind || number || sus ? `(add${add})` : `add${add}`) : '');
+
+  const chord = { root: root.pc, quality: qualityFor(symbol, { kind, maj, num, sus, alt, alts, add }) };
+  if (root.spelling) chord.spelling = root.spelling;
+  if (bass && bass.pc !== root.pc) {
+    chord.bass = bass.pc;
+    if (bass.spelling) chord.bassSpelling = bass.spelling;
+  }
+  return chord;
+}
+
+// The quality for a symbol. The common ones are listed in QUALITIES; any other
+// readable symbol (13♭9, m13, 7♭5…) is worked out from its parts and added,
+// with its notes and the scale the bass walks through.
+function qualityFor(symbol, parts) {
+  const known = QUALITIES.find(q => q.symbol === symbol);
+  if (known) return known;
+  const { kind, maj, num, sus, alts, add } = parts;
+  const has = a => alts.includes(a);
+  const third = sus === 'sus4' ? 5 : sus === 'sus2' ? 2 : (kind === 'm' || kind === 'ø' || kind === '°') ? 3 : 4;
+  const fifth = kind === 'ø' || kind === '°' || has('b5') ? 6 : kind === '+' || has('#5') ? 8 : 7;
+  const n = num === '6/9' ? 6 : +num || 0;
+  const iv = num === '5' ? [0, 7] : [0, third, fifth];
+  if (n === 6) iv.push(9);
+  if (n >= 7) iv.push(maj ? 11 : kind === '°' ? 9 : 10);
+  if (!has('b9') && !has('#9') && (n >= 9 && !(n === 13 && alts.length) || num === '6/9' || add === '9')) iv.push(14);
+  if (has('b9')) iv.push(13);
+  if (has('#9')) iv.push(15);
+  if (n === 11 || add === '11') iv.push(17);
+  if (has('#11')) iv.push(18);
+  if (has('b13')) iv.push(20);
+  if (n === 13 && !has('b13') || add === '13') iv.push(21);
+  if (n === 11 && third === 4) iv.splice(iv.indexOf(4), 1); // C11: the 4th replaces the 3rd
+  if (iv.length < 4) iv.push(12);
+
+  let scale = null;
+  if (num === '5' || kind === '°' || kind === '+') scale = null;
+  else if (kind === 'ø') scale = 'locrian2';
+  else if (kind === 'm') scale = maj ? 'melMinor' : alts.length ? null : 'dorian';
+  else if (maj) scale = alts.some(a => a !== '#11') ? null : 'lydian';
+  else if (n < 7) scale = sus === 'sus4' ? 'mixolydian' : alts.length ? null : 'lydian';
+  else if (sus || n === 11) scale = alts.length ? null : 'mixolydian';
+  else if (has('#9') || has('#5')) scale = 'altered';
+  else if (has('b13')) scale = 'phrygDom';
+  else if (has('b9')) scale = null;
+  else if (has('b5') || has('#11')) scale = 'lydianDom';
+  else scale = 'mixolydian';
+
+  const quality = { name: symbol, symbol };
+  QUALITIES.push(quality);
+  CHORD_VOICINGS[symbol] = iv;
+  if (n >= 6 && num !== '5') {
+    // Left hand 3rd and 7th (or 6th), right hand the written colours, plus a
+    // 9th or the 5th when there's only one.
+    const colours = iv.filter(i => i >= 13 && !(i === 17 && !iv.includes(third))).concat(fifth === 7 ? [] : [fifth]);
+    if (colours.length < 2 && kind !== '°' && !iv.some(i => i >= 13 && i <= 15)) colours.unshift(14);
+    if (colours.length < 2) colours.push(fifth === 7 && !has('#11') ? 7 : 12);
+    TWO_HAND[symbol] = { lh: [iv.includes(third) ? third : 5, n === 6 || kind === '°' ? 9 : maj ? 11 : 10], rh: colours.slice(0, 3) };
+  }
+  if (scale) CHORD_SCALE_FOR[symbol] = scale;
+  return quality;
+}
+
+// A saved quality by name. Names are either in QUALITIES or plain symbols.
+function qualityByName(name) {
+  const known = QUALITIES.find(q => q.name === name);
+  if (known) return known;
+  const read = readChord('C' + name);
+  return read ? read.quality : QUALITIES[0];
+}
+
+// ── Bars ─────────────────────────────────────────────────────────────────
+// A bar is { chords: [{ beat, root, quality, … }], meter? }. `beat` counts
+// from 0 in the bar's own time signature. A beat with no chord holds the last
+// one, so a bar with no chords at all repeats the bar before it. `meter` is
+// only set when the bar differs from the chart's time signature. Text the
+// reader couldn't make out is kept as { beat, text, bad: true }: it shows in
+// red and the band plays through it.
+//
+// `groups` is how the band feels each bar, in beats: 5/4 is 3+2 unless the
+// chords change on beat 3, then 2+3, and so on (first fit wins).
+const METERS = {
+  '2/4': { beats: 2, unit: 4, groups: [[2]] },
+  '3/4': { beats: 3, unit: 4, groups: [[3]] },
+  '4/4': { beats: 4, unit: 4, groups: [[4]] },
+  '5/4': { beats: 5, unit: 4, groups: [[3, 2], [2, 3]] },
+  '6/4': { beats: 6, unit: 4, groups: [[3, 3], [4, 2], [2, 4]] },
+  '7/4': { beats: 7, unit: 4, groups: [[4, 3], [3, 4]] },
+  '6/8': { beats: 6, unit: 8, groups: [[3, 3], [2, 2, 2]] },
+  '7/8': { beats: 7, unit: 8, groups: [[2, 2, 3], [3, 2, 2], [2, 3, 2]] },
+};
+let meter = '4/4';
+let meterFromTune = true; // false once the player picks one, so a new chart keeps it
+
+function barMeterName(bar) { return bar.meter || meter; }
+function barMeter(bar) { return METERS[barMeterName(bar)]; }
+// Chords past the end (after switching 4/4 to 3/4, say) are kept but ignored,
+// so switching back brings them back.
+function barChords(bar) { const n = barMeter(bar).beats; return bar.chords.filter(c => c.beat < n); }
+function playableChords(bar) { return barChords(bar).filter(c => !c.bad); }
+
+// The chord still sounding when bar i starts.
+function chordBefore(i) {
+  const n = progression.length;
+  for (let k = 1; k <= n; k++) {
+    const chords = playableChords(progression[(i - k + n) % n]);
+    if (chords.length) return chords[chords.length - 1];
+  }
+  return null;
+}
+
+// Bar i as a list of { chord, start, len }, in quarter notes, with no gaps.
+function barSegments(i) {
+  const bar = progression[i], m = barMeter(bar), q = 4 / m.unit;
+  const segs = playableChords(bar).map(chord => ({ chord, start: chord.beat * q }));
+  if (!segs.length || segs[0].start > 0) {
+    const held = chordBefore(i);
+    if (held) segs.unshift({ chord: held, start: 0 });
+  }
+  segs.forEach((s, k) => { s.len = (k + 1 < segs.length ? segs[k + 1].start : m.beats * q) - s.start; });
+  return segs;
+}
+
+// The bar's groups as { start, len } in quarter notes.
+function barGroups(i, segs) {
+  const m = barMeter(progression[i]), q = 4 / m.unit;
+  const lay = lens => { let at = 0; return lens.map(len => { const g = { start: at * q, len: len * q }; at += len; return g; }); };
+  const options = m.groups.map(lay);
+  return options.find(gs => segs.every(s => gs.some(g => g.start === s.start))) || options[0];
+}
+
+// Where the chords of one shorthand bar land: "A|B" splits the bar the way
+// the band feels it, "A|B|C|D" in 4/4 is one per beat.
+function chordBeats(count, beats) {
+  if (count === 1) return [0];
+  if (count === 2) return [0, { 2: 1, 3: 2, 4: 2, 5: 3, 6: 3, 7: 4 }[beats]];
+  if (count === 3 && beats === 4) return [0, 2, 3];
+  return Array.from({ length: count }, (_, k) => Math.floor(k * beats / count));
+}
+
+// "Cm7,F7,Bbmaj7|G7,%" → bars. "%" (or ".") holds the last chord. With
+// keepSpelling, roots keep the accidental as written.
+function parseChordListString(str, keepSpelling = false) {
+  const beats = METERS[meter].beats;
+  return (str || '').split(',').map(s => s.trim()).filter(Boolean).map(barStr => {
+    const parts = barStr.split('|').map(s => s.trim()).filter(Boolean).slice(0, beats);
+    const at = chordBeats(parts.length, beats);
+    const chords = [];
+    parts.forEach((part, k) => {
+      if (part === '%' || part === '.') return;
+      const chord = readChord(part);
+      if (!chord) { chords.push({ beat: at[k], text: part, bad: true }); return; }
+      if (!keepSpelling) { delete chord.spelling; delete chord.bassSpelling; }
+      chords.push({ ...chord, beat: at[k] });
+    });
+    return { chords };
+  });
+}
+
+// ── Chart ────────────────────────────────────────────────────────────────
+// `spelling` is set on chords typed (or listed in the library) with an
+// accidental; the rest follow the page's ♭/♯ switch.
+function noteName(pc, spelling) {
+  return (spelling === 'sharp' || (spelling !== 'flat' && !useFlats) ? ROOTS : ROOTS_FLAT)[pc];
 }
 
 function setNoteSpelling(mode) {
   useFlats = (mode === 'flat');
   document.getElementById('spellFlatBtn').classList.toggle('active', useFlats);
   document.getElementById('spellSharpBtn').classList.toggle('active', !useFlats);
-  pickerRefreshLabels();
-  renderGrid();
-  renderSaved();
-  updatePickerPreview();
-}
-
-function setChordCount(n) {
-  chordCount = n;
-  document.getElementById('barCount').textContent = n;
-  // Extend or trim progression
-  while (progression.length < n) progression.push(randomChord());
-  progression = progression.slice(0, n);
   renderGrid();
 }
 
-function stepBars(delta) {
-  setChordCount(Math.max(1, Math.min(MAX_BARS, chordCount + delta)));
-}
-
+const MAX_BARS = 64; // Cherokee
 const BARS_PER_LINE = 4;
 
-// Root letter, then a smaller accidental, then the quality raised — the way
-// a chord symbol is written on a lead sheet.
+function stepBars(delta) {
+  if (delta > 0 && progression.length < MAX_BARS) progression.push({ chords: [] });
+  if (delta < 0 && progression.length > 1) {
+    progression.pop();
+    if (editing !== null && editing >= progression.length) editing = null;
+  }
+  renderGrid();
+}
+
+// ── Time signature ──
+function fillMeterMenu() {
+  const menu = document.getElementById('meterSelect');
+  Object.keys(METERS).forEach(name => menu.appendChild(new Option(name, name)));
+  menu.value = meter;
+}
+
+function setMeter(name, byPlayer = true) {
+  if (!METERS[name]) return;
+  meter = name;
+  meterFromTune = !byPlayer;
+  progression.forEach(bar => { if (bar.meter === name) delete bar.meter; });
+  document.getElementById('meterSelect').value = name;
+  renderGrid();
+}
+
+function setBarMeter(i, name, onward) {
+  if (onward && i === 0) {
+    progression.forEach(bar => delete bar.meter);
+    setMeter(name);
+  } else {
+    progression.slice(i, onward ? undefined : i + 1).forEach(bar => {
+      if (name === meter) delete bar.meter; else bar.meter = name;
+    });
+  }
+  openBar(i, 0);
+}
+
+// ── Chart ──
 function musicGlyphs(str) {
   return str.replace(/[♭♯♮]/g, m => `<span class="mus">${m}</span>`);
 }
 
-function chordSymbolHTML(chord) {
-  const name = chordRootName(chord);
-  const acc = name.slice(1);
-  const quality = chord.quality.symbol;
-  const long = (acc + quality).length > 5 ? ' long' : '';
-  return `<span class="chord-sym${long}">${name[0]}${acc ? `<span class="acc">${musicGlyphs(acc)}</span>` : ''}${quality ? `<sup>${musicGlyphs(quality)}</sup>` : ''}</span>`;
+function escapeHTML(str) {
+  return str.replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 }
 
-function chordSymbolText(chord) {
-  return chordRootName(chord) + chord.quality.symbol;
+// Root letter, then a smaller accidental, then the quality raised — the way
+// a chord symbol is written on a lead sheet.
+function chordSymbolHTML(chord) {
+  if (chord.bad) return `<span class="chord-sym bad" title="Can't read this chord">${escapeHTML(chord.text)}</span>`;
+  const note = name => name[0] + (name[1] ? `<span class="acc">${musicGlyphs(name[1])}</span>` : '');
+  const quality = chord.quality.symbol;
+  return `<span class="chord-sym">${note(noteName(chord.root, chord.spelling))}`
+    + (quality ? `<sup>${musicGlyphs(quality)}</sup>` : '')
+    + (chord.bass !== undefined ? `<span class="slash">/${note(noteName(chord.bass, chord.bassSpelling))}</span>` : '')
+    + '</span>';
+}
+
+// The same chord as plain typing, for the text boxes.
+function chordTyped(chord) {
+  if (chord.bad) return chord.text;
+  const plain = s => s.replace(/♭/g, 'b').replace(/♯/g, '#').replace('ø7', 'm7b5').replace('ø9', 'm9b5').replace('°', 'dim');
+  return plain(noteName(chord.root, chord.spelling) + chord.quality.symbol
+    + (chord.bass !== undefined ? '/' + noteName(chord.bass, chord.bassSpelling) : ''));
+}
+
+const narrowScreen = window.matchMedia('(max-width: 659px)');
+narrowScreen.addEventListener('change', () => renderGrid());
+
+// The same symbol as a plain line of text.
+function chordLabelHTML(chord) {
+  if (chord.bad) return `<span class="bad">${escapeHTML(chord.text)}</span>`;
+  return musicGlyphs(noteName(chord.root, chord.spelling) + chord.quality.symbol
+    + (chord.bass !== undefined ? '/' + noteName(chord.bass, chord.bassSpelling) : ''));
 }
 
 function renderGrid() {
   const chart = document.getElementById('chordGrid');
   chart.innerHTML = '';
+  document.getElementById('barCount').textContent = progression.length;
+  const showsMeter = progression.some(bar => barMeterName(bar) !== '4/4');
   let line = null;
-  progression.forEach((chord, i) => {
-    if (i % BARS_PER_LINE === 0) {
+  progression.forEach((bar, i) => {
+    // A double bar ends its line, so each section starts on a fresh one.
+    if (i === 0 || line.querySelectorAll('.bar').length === BARS_PER_LINE || progression[i - 1].dbl) {
       line = document.createElement('div');
       line.className = 'chart-line';
       chart.appendChild(line);
     }
-    const isFirst = i === 0;
-    const isLast = i === progression.length - 1;
-    const bar = document.createElement('div');
-    let classes = 'bar';
-    if (i === currentBeat) classes += ' active';
-    if (chord.second) classes += ' split';
-    if (isFirst) classes += ' repeat-start';
-    if (isLast) classes += ' repeat-end';
-    bar.className = classes;
-    bar.innerHTML = `<span class="bar-number">${i + 1}</span>`
-      + chordSymbolHTML(chord)
-      + (chord.second ? chordSymbolHTML(chord.second) : '')
-      + (isFirst ? '<span class="rpt rpt-start"></span>' : '')
-      + (isLast ? '<span class="rpt rpt-end"></span>' : '');
-    bar.onclick = () => swapChord(i);
-
-    // A thin hover strip at the bar's right edge — lets a missing bar get
-    // inserted exactly where it's missing instead of rebuilding everything
-    // downstream of a single wrong measure.
-    const insertZone = document.createElement('div');
-    insertZone.className = 'insert-bar-zone';
-    insertZone.textContent = '+';
-    insertZone.title = 'Insert a new bar here';
-    insertZone.onclick = (e) => { e.stopPropagation(); insertBarAfter(i); };
-    bar.appendChild(insertZone);
-
-    line.appendChild(bar);
+    const name = barMeterName(bar);
+    // Written where it changes, like on paper; on bar 1 only if it isn't plain 4/4.
+    const newMeter = i === 0 ? showsMeter : name !== barMeterName(progression[i - 1]);
+    const el = document.createElement('div');
+    el.className = 'bar' + (i === 0 ? ' repeat-start' : '') + (i === progression.length - 1 ? ' repeat-end' : '')
+      + (newMeter ? ' new-meter' : '') + (bar.dbl ? ' dbl' : '') + (i === editing ? ' open' : '');
+    el.innerHTML = `<span class="bar-number">${i + 1}</span>`
+      + (i === 0 ? '<span class="rpt rpt-start"></span>' : '')
+      + (i === progression.length - 1 ? '<span class="rpt rpt-end"></span>' : '')
+      + (newMeter ? `<span class="tsig" aria-label="${name}"><span>${name.split('/').join('</span><span>')}</span></span>` : '');
+    line.appendChild(el);
+    if (i !== editing) { fillBar(el, bar, i); return; }
+    const editor = document.createElement('div');
+    editor.className = 'editor';
+    fillEditor(editor, bar, i);
+    if (narrowScreen.matches) { // no room to widen: the boxes go under the line
+      fillBar(el, bar, i);
+      line.appendChild(editor);
+    } else {
+      const at = line.children.length - 1;
+      line.style.gridTemplateColumns = Array.from({ length: BARS_PER_LINE }, (_, k) => `minmax(0, ${k === at ? 5 : 1}fr)`).join(' ');
+      el.classList.add('wide');
+      el.appendChild(editor);
+    }
   });
+  fitChords();
+  showPlayingBar();
 }
 
-function swapChord(index) {
-  openPicker(index);
+// A bar at rest: one hover target per beat, with the chords laid over them.
+const SIMILE = '<svg class="simile" viewBox="0 0 24 20" aria-label="Repeat the last chord"><path d="M4 18L20 2" /><circle cx="6" cy="6" r="2" /><circle cx="18" cy="14" r="2" /></svg>';
+
+function fillBar(el, bar, i) {
+  el.querySelectorAll('.beats').forEach(b => b.remove());
+  const n = barMeter(bar).beats, chords = barChords(bar);
+  const beats = document.createElement('div');
+  beats.className = 'beats';
+  for (let k = 0; k < n; k++) {
+    const btn = document.createElement('button');
+    btn.className = 'beat';
+    btn.tabIndex = k === 0 ? 0 : -1;
+    btn.setAttribute('aria-label', `Edit bar ${i + 1}, beat ${k + 1}`);
+    btn.onclick = () => openBar(i, k);
+    beats.appendChild(btn);
+  }
+  chords.forEach(chord => {
+    const at = document.createElement('div');
+    at.className = 'chord-at';
+    at.style.left = (chord.beat / n * 100) + '%';
+    at.innerHTML = chordSymbolHTML(chord);
+    beats.appendChild(at);
+  });
+  if (!chords.length && i > 0 && chordBefore(i)) beats.insertAdjacentHTML('beforeend', SIMILE);
+  el.appendChild(beats);
 }
 
-const MAX_BARS = 64; // Cherokee
+// Shrinks a bar's chords until none runs into the next one or the barline.
+function fitChords() {
+  const jobs = [];
+  document.querySelectorAll('.bar .beats').forEach(beats => {
+    const syms = [...beats.querySelectorAll('.chord-sym')];
+    if (!syms.length) return;
+    syms.forEach(s => { s.style.fontSize = ''; });
+    const width = beats.clientWidth;
+    const lefts = syms.map(s => s.parentNode.offsetLeft);
+    let scale = 1;
+    syms.forEach((s, k) => {
+      const room = (k + 1 < syms.length ? lefts[k + 1] : width) - lefts[k] - (k + 1 < syms.length ? 5 : 3);
+      scale = Math.min(scale, room / s.offsetWidth);
+    });
+    if (scale < 1) jobs.push([syms, Math.max(0.36, scale) * parseFloat(getComputedStyle(syms[0]).fontSize)]);
+  });
+  jobs.forEach(([syms, px]) => syms.forEach(s => { s.style.fontSize = px + 'px'; }));
+}
+new ResizeObserver(() => fitChords()).observe(document.getElementById('chordGrid'));
+if (document.fonts) document.fonts.ready.then(() => fitChords());
 
-function insertBarAfter(index) {
+// Moves the highlight without redrawing, so typing isn't interrupted while
+// the band plays.
+function showPlayingBar() {
+  document.querySelectorAll('.bar').forEach((el, i) => el.classList.toggle('active', i === currentBar));
+}
+
+// ── Editing in the chart ─────────────────────────────────────────────────
+// Clicking a beat opens its bar in place, with a text box on every beat.
+// Every readable change goes straight into the chart, so the band plays it on
+// the next pass.
+let editing = null;    // index of the open bar
+let addedBar = false;  // the open bar was added by Enter on the last one
+
+function dropUnusedBar() {
+  // Enter on the last bar adds one; leaving it empty takes it away again.
+  if (addedBar && progression.length > 1 && !progression[progression.length - 1].chords.length) progression.pop();
+  addedBar = false;
+}
+
+function openBar(i, beat) {
+  if (editing !== null && editing !== i) dropUnusedBar();
+  editing = Math.max(0, Math.min(i, progression.length - 1));
+  renderGrid();
+  const inputs = document.querySelectorAll('.editor input');
+  const input = inputs[Math.min(beat, inputs.length - 1)];
+  input.focus();
+  input.select();
+}
+
+function closeBar() {
+  if (editing === null) return;
+  dropUnusedBar();
+  editing = null;
+  renderGrid();
+}
+
+function goToBar(i, beat) {
+  if (i < 0) return;
+  if (i >= progression.length) {
+    const last = progression[progression.length - 1];
+    if (!last.chords.length || progression.length >= MAX_BARS) { closeBar(); return; }
+    progression.push({ chords: [], ...(last.meter ? { meter: last.meter } : {}) });
+    editing = i;
+    addedBar = true;
+  }
+  openBar(i, beat);
+}
+
+function insertBarAfter(i) {
   if (progression.length >= MAX_BARS) return;
-  const prev = progression[index];
-  // Copy the previous bar as a starting point rather than a jarring blank
-  // slot — same reasoning as the split-bar default used elsewhere.
-  progression.splice(index + 1, 0, { root: prev.root, quality: prev.quality, second: null });
-  chordCount = progression.length;
-  document.getElementById('barCount').textContent = chordCount;
+  const { meter: own } = progression[i];
+  progression.splice(i + 1, 0, { chords: [], ...(own ? { meter: own } : {}) });
+  addedBar = false;
+  editing = i + 1;
+  openBar(i + 1, 0);
+}
+
+function deleteBar(i) {
+  if (progression.length <= 1) return;
+  progression.splice(i, 1);
+  addedBar = false;
+  editing = null;
   renderGrid();
 }
 
-function deleteBar(index) {
-  if (index === null || progression.length <= 1) return;
-  progression.splice(index, 1);
-  chordCount = progression.length;
-  document.getElementById('barCount').textContent = chordCount;
-  closePicker();
-  renderGrid();
-}
-
-// ── Chord Picker ──────────────────────────────────────────────────────
-let pickerIndex = null;
-
-function pickerRefreshLabels() {
-  if (pickerIndex === null) return;
-  const bar = progression[pickerIndex];
-  document.getElementById('pickerFirstCurrent').textContent = chordSymbolText(bar);
-  document.getElementById('pickerSecondCurrent').textContent = bar.second
-    ? chordSymbolText(bar.second)
-    : 'no split';
-}
-
-function openPicker(index) {
-  pickerIndex = index;
-  document.getElementById('pickerFirstInput').value = '';
-  document.getElementById('pickerSecondInput').value = '';
-  document.getElementById('pickerFirstStatus').style.display = 'none';
-  document.getElementById('pickerSecondStatus').style.display = 'none';
-  document.getElementById('pickerDeleteBtn').disabled = progression.length <= 1;
-  pickerRefreshLabels();
-  updatePickerPreview();
-  document.getElementById('chordPicker').classList.add('open');
-  placePicker();
-}
-
-// Open right under the clicked bar (or above it when there's no room below).
-// In the app's full page the frame is as tall as the whole chart, so a sheet
-// pinned to the bottom could land off screen.
-function placePicker() {
-  const bar = document.querySelectorAll('.bar')[pickerIndex].getBoundingClientRect();
-  const modal = document.querySelector('.picker-modal');
-  const h = modal.offsetHeight, gap = 8;
-  let top = bar.bottom + gap;
-  if (top + h > window.innerHeight - gap) top = bar.top - gap - h;
-  if (top < gap) top = Math.max(gap, window.innerHeight - h - gap);
-  modal.style.marginTop = top + 'px';
-}
-
-function closePicker() {
-  document.getElementById('chordPicker').classList.remove('open');
-  pickerIndex = null;
-}
-
-function pickerRandom() {
-  if (pickerIndex === null) return;
-  const rnd = randomChord();
-  const bar = progression[pickerIndex];
-  progression[pickerIndex] = { ...rnd, second: bar.second || null };
-  pickerRefreshLabels();
-  updatePickerPreview();
-}
-
-// Like parseChordString, but reports exactly what it couldn't recognize
-// instead of silently falling back to a dominant 7th — the typed-input box
-// needs the user to know when something didn't land, not a quiet guess.
-function pickerParseTyped(raw, statusEl) {
-  const rootMatch = raw.match(/^([A-Ga-g][b#]?)/);
-  if (!rootMatch) {
-    statusEl.textContent = `Couldn't find a root note in "${raw}" — start with a letter A-G, optionally followed by b or #.`;
-    statusEl.style.display = 'block';
-    return null;
+function setBeat(bar, beat, text) {
+  bar.chords = bar.chords.filter(c => c.beat !== beat);
+  if (text && text !== '%') {
+    const chord = readChord(text);
+    bar.chords.push(chord ? { ...chord, beat } : { beat, text, bad: true });
+    bar.chords.sort((a, b) => a.beat - b.beat);
   }
-  const rootStr = rootMatch[1][0].toUpperCase() + rootMatch[1].slice(1);
-  const rootIdx = CHORD_ROOT_MAP[rootStr];
-  if (rootIdx === undefined) {
-    statusEl.textContent = `"${rootStr}" isn't a note I recognize.`;
-    statusEl.style.display = 'block';
-    return null;
+}
+
+function fillEditor(el, bar, i) {
+  const n = barMeter(bar).beats;
+  const cells = document.createElement('div');
+  cells.className = 'cells';
+  cells.style.setProperty('--across', n > 4 && narrowScreen.matches ? Math.ceil(n / 2) : n);
+  for (let k = 0; k < n; k++) {
+    const cell = document.createElement('div');
+    cell.className = 'cell';
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.autocomplete = 'off';
+    input.spellcheck = false;
+    input.setAttribute('autocapitalize', 'characters');
+    input.setAttribute('autocorrect', 'off');
+    input.setAttribute('aria-label', `Bar ${i + 1}, beat ${k + 1}`);
+    const reading = document.createElement('div');
+    reading.className = 'reading';
+    const show = () => {
+      const chord = bar.chords.find(c => c.beat === k);
+      const typing = document.activeElement === input;
+      reading.innerHTML = !chord ? '<span class="note">holds</span>'
+        : chord.bad ? `<span class="note${typing ? '' : ' bad'}">${typing ? '…' : 'can’t read this'}</span>`
+        : chordSymbolHTML(chord);
+    };
+    const chord = bar.chords.find(c => c.beat === k);
+    input.value = chord ? chordTyped(chord) : '';
+    input.oninput = () => {
+      setBeat(bar, k, input.value.trim());
+      show();
+      if (narrowScreen.matches) { fillBar(document.querySelector('.bar.open'), bar, i); fitChords(); }
+    };
+    input.onfocus = input.onblur = show;
+    input.onkeydown = e => {
+      const caret = input.selectionStart === input.selectionEnd ? input.selectionStart : null;
+      const move = d => {
+        e.preventDefault();
+        if (k + d >= 0 && k + d < n) { const next = cells.querySelectorAll('input')[k + d]; next.focus(); next.select(); }
+        else if (d > 0) goToBar(i + 1, 0);
+        else if (i > 0) goToBar(i - 1, 99);
+      };
+      if (e.key === 'Enter') { e.preventDefault(); e.shiftKey ? goToBar(i - 1, 0) : goToBar(i + 1, 0); }
+      else if (e.key === 'Escape') { e.preventDefault(); closeBar(); }
+      else if (e.key === 'Tab') move(e.shiftKey ? -1 : 1);
+      else if (e.key === 'ArrowRight' && caret === input.value.length) move(1);
+      else if (e.key === 'ArrowLeft' && caret === 0) move(-1);
+    };
+    cell.append(input, reading);
+    cells.appendChild(cell);
+    show();
   }
 
-  // Remember which accidental was actually typed, not just the pitch class —
-  // typing "C#min7" should stay C# on this bar even if the page-wide Flats/
-  // Sharps toggle is set to flats. No-op for natural roots (no # or b typed).
-  let spelling;
-  if (rootMatch[1].includes('#')) spelling = 'sharp';
-  else if (rootMatch[1].includes('b')) spelling = 'flat';
-
-  let qualStr = normalizeQualityInput(raw.slice(rootMatch[1].length).trim());
-  if (qualStr === '' || qualStr.toLowerCase() === 'maj' || qualStr === 'M') qualStr = 'Maj';
-  const qualName = CHORD_QUALITY_MAP[qualStr] || CHORD_QUALITY_MAP[qualStr.toLowerCase()];
-  const quality = QUALITIES.find(q => q.name === qualName);
-  if (!quality) {
-    statusEl.textContent = `Don't recognize the quality "${qualStr}" — try things like maj7, m9, 7#11, m6/9, dim7, sus4, m7b5.`;
-    statusEl.style.display = 'block';
-    return null;
-  }
-
-  statusEl.style.display = 'none';
-  return spelling ? { root: rootIdx, quality, spelling } : { root: rootIdx, quality };
+  const tools = document.createElement('div');
+  tools.className = 'open-tools';
+  const time = document.createElement('select');
+  time.className = 'menu';
+  time.setAttribute('aria-label', 'Time signature');
+  time.appendChild(new Option(barMeterName(bar), ''));
+  [['Just this bar', 'bar'], ['From here on', 'on']].forEach(([label, scope]) => {
+    const group = document.createElement('optgroup');
+    group.label = label;
+    Object.keys(METERS).forEach(name => group.appendChild(new Option(name, scope + ':' + name)));
+    time.appendChild(group);
+  });
+  time.onchange = () => { const [scope, name] = time.value.split(':'); setBarMeter(i, name, scope === 'on'); };
+  const button = (label, title, run) => {
+    const b = document.createElement('button');
+    b.className = 'sq-btn';
+    b.textContent = label;
+    b.title = title;
+    b.onclick = run;
+    return b;
+  };
+  const double = button('Double bar', 'End a section here', () => { bar.dbl = !bar.dbl; openBar(i, 0); });
+  double.classList.add('toggle');
+  double.classList.toggle('active', !!bar.dbl);
+  tools.append(time, double,
+    button('Add bar', 'Add an empty bar after this one', () => insertBarAfter(i)),
+    button('Delete', 'Delete this bar', () => deleteBar(i)),
+    button('Done', 'Close (Esc)', closeBar));
+  el.append(cells, tools);
 }
 
-function pickerApplyFirst() {
-  if (pickerIndex === null) return;
-  const input = document.getElementById('pickerFirstInput');
-  const statusEl = document.getElementById('pickerFirstStatus');
-  const raw = (input.value || '').trim();
-  if (!raw) return; // first half can't be cleared — a bar always needs a chord
+// Clicking away from the chart closes the open bar; the rows above it stay
+// usable while you type.
+document.addEventListener('click', e => {
+  if (editing !== null && !e.target.closest('.chart-line, .player, .chart-head, .source')) closeBar();
+});
 
-  const parsed = pickerParseTyped(raw, statusEl);
-  if (!parsed) return;
-
-  const bar = progression[pickerIndex];
-  progression[pickerIndex] = { ...parsed, second: bar.second || null };
-  input.value = '';
-  pickerRefreshLabels();
-  updatePickerPreview();
-}
-
-function pickerApplySecond() {
-  if (pickerIndex === null) return;
-  const input = document.getElementById('pickerSecondInput');
-  const statusEl = document.getElementById('pickerSecondStatus');
-  const raw = (input.value || '').trim();
-
-  if (!raw) {
-    // Blank on purpose — that's how a split gets removed.
-    progression[pickerIndex].second = null;
-    statusEl.style.display = 'none';
-    pickerRefreshLabels();
-    updatePickerPreview();
-    return;
-  }
-
-  const parsed = pickerParseTyped(raw, statusEl);
-  if (!parsed) return;
-
-  progression[pickerIndex].second = parsed;
-  input.value = '';
-  pickerRefreshLabels();
-  updatePickerPreview();
-}
-
-function updatePickerPreview() {
-  if (pickerIndex === null) return;
-  const bar = progression[pickerIndex];
-  const mainLabel = chordSymbolText(bar);
-  if (bar.second) {
-    const secondLabel = chordSymbolText(bar.second);
-    document.getElementById('pickerPreview').textContent = `${mainLabel} | ${secondLabel}`;
-  } else {
-    document.getElementById('pickerPreview').textContent = mainLabel;
-  }
-  renderGrid();
+// A fresh chart to type into.
+function blankChart() {
+  if (isPlaying) stopLoop();
+  clearTuneSelection();
+  editing = null;
+  if (meterFromTune) setMeter('4/4', false);
+  progression = Array.from({ length: 8 }, () => ({ chords: [] }));
+  openBar(0, 0);
 }
 
 const TEMPO_MIN = 20;
@@ -2112,13 +2311,13 @@ function bassPlace(pc, ref) {
 
 function bassChordTones(c) {
   const ivs = CHORD_VOICINGS[c.quality.name] || [0, 4, 7];
-  return new Set(ivs.filter(i => i < 12).map(i => (c.root + i) % 12));
+  return new Set([...ivs.filter(i => i < 12).map(i => (c.root + i) % 12), bassRoot(c)]);
 }
 
 function bassScale(c) {
   const name = CHORD_SCALE_FOR[voiceQuality(c)];
   if (!name) return bassChordTones(c);
-  return new Set(CHORD_SCALES[name].map(i => (c.root + i) % 12));
+  return new Set([...CHORD_SCALES[name].map(i => (c.root + i) % 12), bassRoot(c)]);
 }
 
 // The note before `target` (the root of chord `next`): chromatic from
@@ -2164,34 +2363,6 @@ function bassFill(c, b1, b4) {
   return best ? [best.b2, best.b3] : [b1, b1];
 }
 
-function scheduleBassBar(chord, upcoming, barStart, beatSec) {
-  const ref = bassLast === null ? BASS_CENTER : bassLast;
-  let line;
-  if (chord.second) {
-    const b1 = bassPlace(chord.root, ref);
-    const b3 = bassPlace(chord.second.root, b1);
-    const b2 = bassApproach(b3, chord, b1, chord.second);
-    const target = bassPlace(upcoming.root, b3);
-    line = [b1, b2, b3, bassApproach(target, chord.second, b3, upcoming)];
-  } else {
-    const b1 = bassPlace(chord.root, ref);
-    let target = bassPlace(upcoming.root, b1);
-    // On a vamp, sometimes head for the root in the other octave instead.
-    if (upcoming.root === chord.root && Math.random() < 0.4) {
-      const other = target + (target + 12 <= BASS_HIGH ? 12 : -12);
-      if (other >= BASS_LOW && other <= BASS_HIGH) target = other;
-    }
-    const b4 = bassApproach(target, chord, b1, upcoming);
-    line = [b1, ...bassFill(chord, b1, b4), b4];
-  }
-  bassLast = line[3];
-  const ctx = getCtx();
-  line.forEach((midi, i) => {
-    const t = barStart + i * beatSec - 0.004 + (Math.random() - 0.5) * 0.006; // a hair ahead, like a bassist pulling the time
-    playBassNote(ctx, midi, Math.max(ctx.currentTime, t), beatSec * 0.92, i === 0 ? 1.0 : 0.9);
-  });
-}
-
 // One plucked note: legato-ish quarter, darkened for warmth, fading out
 // just before the next note so notes don't smear together.
 function playBassNote(ctx, midi, startAt, durSec, velocity) {
@@ -2210,21 +2381,19 @@ function playBassNote(ctx, midi, startAt, durSec, velocity) {
 }
 
 // ── Feels ────────────────────────────────────────────────────────────────
-// One selector sets drums, bass and piano together.
+// One selector sets drums, bass and piano together. The time signature is
+// separate: swing in 3/4 is a jazz waltz.
 //   swing  walking bass, ride and hi-hat, comping on swung eighths
-//   two    bass on 1 and 3, sparser snare, same swing ride and comping
+//   two    bass in half notes, sparser snare, same swing ride and comping
 //   bossa  straight eighths: closed hi-hat, cross-stick clave, bass and
 //          kick on 1, and-of-2, 3, and-of-4, piano on the clave rhythm
 //   even8  straight-eighth modern-jazz feel: ride eighths, light kick,
-//          bass on 1 and 3 with the odd eighth-note lead-in
-//   waltz  3/4: ride "ding, ding-da ding", walking three to the bar,
-//          piano on 2 and 3 (and variations)
+//          bass in half notes with the odd eighth-note lead-in
 const FEELS = {
-  swing: { beats: 4, straight: false, label: 'Swing' },
-  two:   { beats: 4, straight: false, label: 'Two' },
-  bossa: { beats: 4, straight: true,  label: 'Bossa' },
-  even8: { beats: 4, straight: true,  label: 'Even 8ths' },
-  waltz: { beats: 3, straight: false, label: 'Waltz' },
+  swing: { straight: false },
+  two:   { straight: false },
+  bossa: { straight: true },
+  even8: { straight: true },
 };
 let feel = 'swing';
 let feelBarCount = 0; // for two-bar patterns (the bossa clave)
@@ -2254,40 +2423,6 @@ const WALTZ_SPLIT = [ // first chord beats 1–2, second chord beat 3
 // Bossa clave, two bars: hits on 1, and-of-2, 4 | 2, and-of-3.
 const BOSSA_CLAVE = [[0, 1.5, 3], [1, 2.5]];
 
-function scheduleFeelPianoBar(chord, upcoming, barStart, beatSec, barBeats) {
-  compPushedIntoBar = false;
-  const swing = feelSwing();
-  const hits = []; // { pos, chord, len, vel }
-  if (feel === 'bossa') {
-    const pattern = BOSSA_CLAVE[feelBarCount % 2];
-    pattern.forEach((pos, i) => {
-      const c = chord.second && pos >= 2 ? chord.second : chord;
-      hits.push({ pos, chord: c, len: 2, vel: i === 0 ? 0.95 : 0.85 });
-    });
-    // A split bar always sounds its second chord on beat 3.
-    if (chord.second && !hits.some(h => h.pos === 2)) {
-      hits.push({ pos: 2, chord: chord.second, len: 1, vel: 0.85 });
-      hits.sort((x, y) => x.pos - y.pos);
-    }
-  } else { // waltz
-    const fig = chord.second ? pickFigure(WALTZ_SPLIT) : pickFigure(WALTZ_FIGURES);
-    fig.hits.forEach(h => {
-      if (chord.second) {
-        const [code, which, len, vel] = h;
-        hits.push({ pos: compPos(code, swing), chord: which === 'a' ? chord : chord.second, len, vel });
-      } else {
-        const [code, len, vel] = h;
-        hits.push({ pos: compPos(code, swing), chord, len, vel });
-      }
-    });
-  }
-  hits.forEach((h, i) => {
-    const limit = i < hits.length - 1 ? hits[i + 1].pos - h.pos - 0.1 : barBeats - h.pos - 0.05;
-    const jitter = (Math.random() - 0.5) * 0.01;
-    playCompHit(h.chord.root, voiceQuality(h.chord), barStart + h.pos * beatSec + jitter, Math.min(h.len, limit) * beatSec, h.vel);
-  });
-}
-
 // ── Drums for the other feels ──
 function scheduleWaltzDrums(beatInBar, t, beatSec, bar) {
   const swing = feelSwing();
@@ -2304,80 +2439,268 @@ function scheduleWaltzDrums(beatInBar, t, beatSec, bar) {
   figs[Math.floor(Math.random() * figs.length)].forEach(([code, layer]) => playSnare(layer, t + drumPos(code, swing) * beatSec));
 }
 
-function scheduleBossaDrumsBar(t, beatSec, bar) {
-  for (let i = 0; i < 8; i++) {
-    const on = i % 2 === 0;
-    playDrum('chh', t + i * beatSec / 2, on ? 1.0 : 0.8, on ? 3 + (i / 2) % 2 : i % 3);
-  }
-  BOSSA_CLAVE[feelBarCount % 2].forEach(pos => playDrum('xstick', t + pos * beatSec, 1.0, Math.random() < 0.15 ? 2 : 1));
-  [[0, 0.8], [1.5, 0.45], [2, 0.75], [3.5, 0.45]].forEach(([pos, v]) => playDrum('kick', t + pos * beatSec, bar === 0 && pos === 0 ? 1.0 : v));
-}
-
-function scheduleEven8Drums(beatInBar, t, beatSec, bar) {
+function scheduleEven8Drums(beatInBar, t, beatSec, bar, beats) {
   if (bar === 0 && beatInBar === 0) playDrum('rideHard', t, 0.8);
   else playDrum('ride', t, beatInBar % 2 === 0 ? 0.85 : 0.75);
   playDrum('rideSoft', t + beatSec / 2, 1.6);
   if (beatInBar % 2 === 1) playDrum('hat', t, 0.9);
   if (beatInBar !== 0) return;
   playDrum('kick', t, bar === 0 ? 1.0 : 0.55);
-  if (Math.random() < 0.4) playDrum('kick', t + 2.5 * beatSec, 0.4);
+  if (beats > 2 && Math.random() < 0.4) playDrum('kick', t + 2.5 * beatSec, 0.4);
   const figs = [[], [], [['1s', 'g'], ['3s', 'g']], [['2s', 'g']], [['3', 'm']], [['1s', 'g'], ['2', 'g']]];
-  figs[Math.floor(Math.random() * figs.length)].forEach(([code, layer]) => playSnare(layer, t + drumPos(code, 0.5) * beatSec));
+  figs[Math.floor(Math.random() * figs.length)].filter(([code]) => parseInt(code, 10) < beats).forEach(([code, layer]) => playSnare(layer, t + drumPos(code, 0.5) * beatSec));
 }
 
 // ── Bass for the other feels ──
+// A slash chord's written bass note, otherwise the root.
+function bassRoot(c) { return c.bass !== undefined ? c.bass : c.root; }
+
 function bassFifth(c, near) {
+  if (c.bass !== undefined && c.bass !== c.root) return bassPlace(c.bass, near); // a written bass note is held
   const ivs = CHORD_VOICINGS[c.quality.name] || [0, 4, 7];
   const fifth = [7, 6, 8].find(i => ivs.includes(i)) ?? 7;
   return bassPlace((c.root + fifth) % 12, near);
 }
 
-function scheduleBassFeelBar(chord, upcoming, barStart, beatSec, barBeats) {
-  const ref = bassLast === null ? BASS_CENTER : bassLast;
-  const notes = []; // [beat position, midi, length in beats]
-  const b1 = bassPlace(chord.root, ref);
-  if (feel === 'bossa') {
-    // Root, 5th, 5th, root on 1, and-of-2, 3, and-of-4 (a split bar
-    // gives each chord its own root and 5th).
-    const c2 = chord.second || chord;
-    const r2 = chord.second ? bassPlace(c2.root, b1) : b1;
-    let f1 = bassFifth(chord, b1 - 5), f2 = bassFifth(c2, r2 - 5);
-    notes.push([0, b1, 1.4], [1.5, f1, 0.45], [2, chord.second ? r2 : f1, 1.4], [3.5, chord.second ? f2 : b1, 0.45]);
-  } else if (feel === 'waltz') {
-    if (chord.second) {
-      const r2 = bassPlace(chord.second.root, b1);
-      notes.push([0, b1, 1], [1, bassApproach(r2, chord, b1, chord.second), 1], [2, r2, 1]);
-    } else {
-      const target = bassPlace(upcoming.root, b1);
-      const b3 = bassApproach(target, chord, b1, upcoming);
-      const scale = bassScale(chord), tones = bassChordTones(chord);
-      let best = null;
-      for (let m = Math.max(BASS_LOW, b1 - 7); m <= Math.min(BASS_HIGH, b1 + 7); m++) {
-        if (!scale.has(m % 12) || m === b1 || m === b3) continue;
-        const score = Math.abs(m - b1) * 0.5 + Math.abs(b3 - m) * 0.5 - (tones.has(m % 12) ? 2 : 0) + Math.random() * 3;
-        if (!best || score < best.score) best = { m, score };
-      }
-      notes.push([0, b1, 1], [1, best ? best.m : b1, 1], [2, b3, 1]);
+// ── The piano part, a bar at a time ──────────────────────────────────────
+// Each group of beats picks a figure for its length, so 5/4 comes out as a
+// three and a two. Groups with a chord change in the middle use the split
+// figures, and bars with chords on odd beats play each chord where it's written.
+const COMP_TWO = [ // two beats, one chord
+  { id: 't-one',  hits: [['0', 1.6, 0.9]] },
+  { id: 't-and',  hits: [['0s', 1.0, 0.85]] },
+  { id: 't-char', hits: [['0', 0.6, 0.9], ['1s', 0.5, 0.8]] },
+];
+const BOSSA_COMP = { 2: [[0], [0.5]], 3: [[0, 1.5], [0, 2]], 4: BOSSA_CLAVE };
+
+function sameChord(a, b) { return a.root === b.root && a.quality === b.quality && a.bass === b.bass; }
+
+function schedulePianoBar(segs, groups, m, upcoming, barStart, beatSec) {
+  const swing = feelSwing();
+  const pushedIn = compPushedIntoBar;
+  compPushedIntoBar = false;
+  const end = m.beats * 4 / m.unit;
+  const at = pos => segs.filter(s => s.start <= pos + 0.001).pop().chord;
+  const hits = []; // { pos, chord, len, vel }
+
+  groups.forEach((g, gi) => {
+    const inner = segs.filter(s => s.start > g.start && s.start < g.start + g.len);
+    const changes = segs.some(s => s.start === g.start && s.start > 0);
+    const skipOne = pushedIn && gi === 0; // the chord is already ringing
+    const perChord = () => {
+      [{ start: g.start }, ...inner].forEach((s, k) => {
+        if (k === 0 && skipOne) return;
+        hits.push({ pos: s.start, chord: at(s.start), len: 1.4, vel: k === 0 ? 0.9 : 0.85 });
+      });
+    };
+
+    if (m.unit === 8) { // 6/8, 7/8: chords sit on the group starts
+      if (inner.length) perChord();
+      else if (!skipOne && (gi === 0 || changes || Math.random() < 0.55)) hits.push({ pos: g.start, chord: at(g.start), len: 1.2, vel: gi === 0 ? 0.9 : 0.8 });
+      return;
     }
-  } else { // two, even8: half notes
-    let n3;
-    if (chord.second) n3 = bassPlace(chord.second.root, b1);
-    else if (Math.random() < 0.5) n3 = bassFifth(chord, b1);
-    else n3 = bassApproach(bassPlace(upcoming.root, b1), chord, b1, upcoming);
-    notes.push([0, b1, 2], [2, n3, 2]);
-    if (feel === 'even8' && Math.random() < 0.3) {
-      // An eighth-note lead-in to the next bar.
-      notes[1][2] = 1.4;
-      const c = chord.second || chord;
-      notes.push([3.5, bassApproach(bassPlace(upcoming.root, n3), c, n3, upcoming), 0.45]);
+    if (feel === 'bossa') {
+      const pattern = BOSSA_COMP[g.len][feelBarCount % 2];
+      pattern.forEach((pos, k) => hits.push({ pos: g.start + pos, chord: at(g.start + pos), len: 2, vel: k === 0 ? 0.95 : 0.85 }));
+      // A new chord always sounds when it arrives.
+      [...(changes ? [{ start: g.start }] : []), ...inner].forEach(s => {
+        if (!hits.some(h => h.pos === s.start)) hits.push({ pos: s.start, chord: at(s.start), len: 1, vel: 0.85 });
+      });
+      return;
+    }
+    if (!inner.length) {
+      if (gi > 0 && !changes && Math.random() < 0.35) return; // let the bar breathe
+      let list = g.len === 4 ? (skipOne ? COMP_AFTER_PUSH : COMP_FIGURES) : g.len === 3 ? WALTZ_FIGURES : COMP_TWO;
+      if (skipOne && g.len !== 4) list = list.filter(f => f.hits[0][0] !== '0');
+      pickFigure(list).hits.forEach(([code, len, vel]) =>
+        hits.push({ pos: g.start + compPos(code, swing), chord: at(g.start), len, vel }));
+    } else if (inner.length === 1 && inner[0].start - g.start === 2) {
+      let list = g.len === 4 ? (skipOne ? COMP_SPLIT_AFTER_PUSH : COMP_SPLIT) : WALTZ_SPLIT;
+      if (skipOne && g.len !== 4) list = list.filter(f => f.hits[0][0] !== '0');
+      pickFigure(list).hits.forEach(([code, which, len, vel]) =>
+        hits.push({ pos: g.start + compPos(code, swing), chord: which === 'a' ? at(g.start) : inner[0].chord, len, vel }));
+    } else perChord();
+  });
+  hits.sort((a, b) => a.pos - b.pos);
+
+  // Now and then, push the next chord in on the last "and" — only into a new
+  // chord, after a full group of four, and only if nothing sits that late.
+  const last = groups[groups.length - 1];
+  const lastPos = hits.length ? hits[hits.length - 1].pos : 0;
+  const quiet = !segs.some(s => s.start > last.start);
+  if (m.unit === 4 && feel !== 'bossa' && last.len === 4 && quiet && upcoming && !sameChord(upcoming, at(end))
+      && lastPos < end - 1 && Math.random() < 0.3) {
+    hits.push({ pos: end - 1 + swing, chord: upcoming, len: 1.6, vel: 0.9 });
+    compPushedIntoBar = true;
+  }
+
+  hits.forEach((h, k) => {
+    // End each hit a little before the next one; the last one ends with the
+    // bar unless it's the push into the next bar.
+    const isPush = compPushedIntoBar && k === hits.length - 1;
+    const limit = k < hits.length - 1 ? hits[k + 1].pos - h.pos - 0.1 : (isPush ? h.len : end - h.pos - 0.05);
+    const jitter = (Math.random() - 0.5) * 0.01;
+    playCompHit(h.chord.root, compQuality(h.chord), barStart + h.pos * beatSec + jitter, Math.min(h.len, limit) * beatSec, h.vel);
+  });
+}
+
+// ── Drums, a bar at a time ──
+const BOSSA_STICK = { 2: [[1], [1]], 3: [[1, 2.5], [0, 1.5]], 4: BOSSA_CLAVE };
+const BOSSA_LOW = { // bass and kick together: R = root, 5 = fifth
+  2: [[0, 'R'], [1.5, '5']],
+  3: [[0, 'R'], [1.5, '5'], [2.5, 'R']],
+  4: [[0, 'R'], [1.5, '5'], [2, '5'], [3.5, 'R']],
+};
+
+function scheduleDrumsBar(groups, m, barStart, beatSec, bar) {
+  if (m.unit === 8) return scheduleEighthDrums(groups, m, barStart, beatSec, bar);
+  groups.forEach((g, gi) => {
+    const t = barStart + g.start * beatSec;
+    const top = bar === 0 && gi === 0 ? 0 : 1; // the top of the chorus gets a harder hit
+    if (feel === 'bossa') {
+      for (let i = 0; i < g.len * 2; i++) {
+        const on = i % 2 === 0;
+        playDrum('chh', t + i * beatSec / 2, on ? 1.0 : 0.8, on ? 3 + (i / 2) % 2 : i % 3);
+      }
+      BOSSA_STICK[g.len][feelBarCount % 2].forEach(pos => playDrum('xstick', t + pos * beatSec, 1.0, Math.random() < 0.15 ? 2 : 1));
+      BOSSA_LOW[g.len].forEach(([pos]) => playDrum('kick', t + pos * beatSec, pos === 0 ? (top === 0 ? 1.0 : 0.8) : pos === 2 ? 0.75 : 0.45));
+      return;
+    }
+    for (let b = 0; b < g.len; b++) {
+      const bt = t + b * beatSec;
+      if (feel === 'even8') scheduleEven8Drums(b, bt, beatSec, top, g.len);
+      else if (g.len === 4) scheduleDrums(b, bt, beatSec, top);
+      else if (g.len === 3) scheduleWaltzDrums(b, bt, beatSec, top);
+      else {
+        playDrum(top === 0 && b === 0 ? 'rideHard' : 'ride', bt, 0.85);
+        if (b === 0 && top === 0) playDrum('kick', bt, 1.0);
+        if (b === 1) { playDrum('rideSoft', bt + beatSec * feelSwing(), 2.0); playDrum('hat', bt, 1.0); }
+      }
+    }
+  });
+}
+
+// 6/8 and 7/8: every eighth on the cymbal, the groups marked underneath.
+function scheduleEighthDrums(groups, m, barStart, beatSec, bar) {
+  const bossa = feel === 'bossa';
+  for (let i = 0; i < m.beats; i++) {
+    const t = barStart + i * beatSec / 2;
+    const gi = groups.findIndex(g => g.start === i / 2);
+    if (bossa) playDrum('chh', t, gi >= 0 ? 1.0 : 0.8, gi >= 0 ? 3 : i % 3);
+    else if (i === 0 && bar === 0) playDrum('rideHard', t, 0.8);
+    else playDrum(gi >= 0 ? 'ride' : 'rideSoft', t, gi >= 0 ? 0.9 : 1.7);
+    if (gi === 0) playDrum('kick', t, bar === 0 ? 1.0 : 0.65);
+    if (gi > 0) {
+      playDrum('hat', t, 0.9);
+      if (gi === groups.length - 1) bossa ? playDrum('xstick', t, 1.0, 1) : playSnare('g', t);
     }
   }
+}
+
+// ── Bass, a bar at a time ──
+function scheduleBassLine(segs, groups, m, upcoming, barStart, beatSec) {
+  const prev = bassLast === null ? BASS_CENTER : bassLast;
+  const end = m.beats * 4 / m.unit;
+  const next = upcoming || segs[0].chord;
+  const segAt = pos => segs.filter(s => s.start <= pos + 0.001).pop();
+  const chordAfter = pos => { const s = segs.find(x => x.start > pos + 0.001); return s ? s.chord : next; };
+  const notes = []; // [position, midi], in quarter notes; each rings until the next
+  let ref = prev;
+  const play = (pos, midi) => { notes.push([pos, midi]); ref = midi; };
+
+  if (m.unit === 8) {
+    const spots = [...new Set([...groups.map(g => g.start), ...segs.map(s => s.start)])].sort((a, b) => a - b);
+    spots.forEach((pos, k) => {
+      const s = segAt(pos);
+      if (pos === s.start) play(pos, bassPlace(bassRoot(s.chord), ref));
+      else if (k === spots.length - 1 && Math.random() < 0.5) play(pos, bassApproach(bassPlace(bassRoot(next), ref), s.chord, ref, next));
+      else play(pos, bassFifth(s.chord, ref));
+    });
+  } else if (feel === 'swing') {
+    // Walk: long stretches of one chord are cut at the groups, so 5/4, 6/4
+    // and 7/4 walk in phrases of two, three or four.
+    const pieces = [];
+    segs.forEach(s => {
+      const cuts = s.len > 4 ? groups.map(g => g.start).filter(p => p > s.start && p < s.start + s.len) : [];
+      [s.start, ...cuts].forEach((start, k, all) =>
+        pieces.push({ chord: s.chord, start, len: (k + 1 < all.length ? all[k + 1] : s.start + s.len) - start }));
+    });
+    let from = bassPlace(bassRoot(segs[0].chord), prev);
+    pieces.forEach((p, k) => {
+      const after = pieces[k + 1];
+      let target;
+      if (after && after.chord === p.chord) target = bassPivot(p.chord, from);
+      else {
+        target = bassPlace(bassRoot(after ? after.chord : next), from);
+        // On a vamp, sometimes head for the root in the other octave instead.
+        if (!after && p.len === 4 && sameChord(next, p.chord) && Math.random() < 0.4) {
+          const other = target + (target + 12 <= BASS_HIGH ? 12 : -12);
+          if (other >= BASS_LOW && other <= BASS_HIGH) target = other;
+        }
+      }
+      walkPiece(p.chord, from, p.len, target, after ? after.chord : next).forEach((midi, i) => play(p.start + i, midi));
+      from = target;
+    });
+  } else if (feel === 'bossa') {
+    const spots = groups.flatMap(g => BOSSA_LOW[g.len].map(([pos, role]) => [g.start + pos, role]))
+      // A chord that arrives off the pattern gets its own note, cleared of neighbours.
+      .filter(([pos]) => !segs.some(s => s.start !== pos && Math.abs(s.start - pos) < 0.75));
+    segs.forEach(s => { if (!spots.some(([pos]) => pos === s.start)) spots.push([s.start, 'R']); });
+    spots.sort((a, b) => a[0] - b[0]).forEach(([pos, role]) => {
+      const s = segAt(pos);
+      const root = pos === s.start || (role === 'R' && s.start === 0);
+      play(pos, root ? bassPlace(bassRoot(s.chord), ref) : bassFifth(s.chord, ref - 2));
+    });
+  } else { // two, even8: half notes
+    const spots = [...new Set([...segs.map(s => s.start), ...groups.flatMap(g =>
+      g.len === 4 ? [g.start, g.start + 2] : g.len === 3 && Math.random() < 0.5 ? [g.start, g.start + 2] : [g.start])])]
+      .filter((pos, _, all) => segs.some(s => s.start === pos) || !segs.some(s => Math.abs(s.start - pos) < 1.5 && s.start > pos - 0.001 && s.start !== pos))
+      .sort((a, b) => a - b);
+    spots.forEach((pos, k) => {
+      const s = segAt(pos), coming = chordAfter(pos);
+      if (pos === s.start) play(pos, bassPlace(bassRoot(s.chord), ref));
+      else if (Math.random() < 0.5) play(pos, bassFifth(s.chord, ref));
+      else play(pos, bassApproach(bassPlace(bassRoot(coming), ref), s.chord, ref, coming));
+    });
+    if (feel === 'even8' && end - spots[spots.length - 1] >= 2 && Math.random() < 0.3) {
+      // An eighth-note lead-in to the next bar.
+      play(end - 0.5, bassApproach(bassPlace(bassRoot(next), ref), segAt(end).chord, ref, next));
+    }
+  }
+
   bassLast = notes[notes.length - 1][1];
   const ctx = getCtx();
-  notes.forEach(([pos, midi, len], i) => {
-    const t = barStart + pos * beatSec - 0.004 + (Math.random() - 0.5) * 0.006;
-    playBassNote(ctx, midi, Math.max(ctx.currentTime, t), len * beatSec * 0.95, i === 0 ? 1.0 : 0.9);
+  const longest = feel === 'bossa' ? 1.45 : 8;
+  notes.forEach(([pos, midi], i) => {
+    const len = Math.min(longest, (i + 1 < notes.length ? notes[i + 1][0] : end) - pos);
+    const t = barStart + pos * beatSec - 0.004 + (Math.random() - 0.5) * 0.006; // a hair ahead, like a bassist pulling the time
+    playBassNote(ctx, midi, Math.max(ctx.currentTime, t), len * beatSec * 0.93, i === 0 ? 1.0 : 0.9);
   });
+}
+
+// One to four quarter notes from `from` that lead into `target`.
+function walkPiece(chord, from, len, target, next) {
+  if (len === 1) return [from];
+  const lead = bassApproach(target, chord, from, next);
+  if (len === 2) return [from, lead];
+  if (len === 4) return [from, ...bassFill(chord, from, lead), lead];
+  const scale = bassScale(chord), tones = bassChordTones(chord);
+  let best = null;
+  for (let n = Math.max(BASS_LOW, from - 7); n <= Math.min(BASS_HIGH, from + 7); n++) {
+    if (!scale.has(n % 12) || n === from || n === lead) continue;
+    const score = Math.abs(n - from) * 0.5 + Math.abs(lead - n) * 0.5 - (tones.has(n % 12) ? 2 : 0) + Math.random() * 3;
+    if (!best || score < best.score) best = { n, score };
+  }
+  return [from, best ? best.n : from, lead];
+}
+
+// A chord tone other than the root to start the second phrase of a long bar.
+function bassPivot(chord, from) {
+  const root = bassRoot(chord), options = [];
+  for (let n = Math.max(BASS_LOW, from - 8); n <= Math.min(BASS_HIGH, from + 8); n++) {
+    if (n % 12 !== root && bassChordTones(chord).has(n % 12)) options.push({ n, s: Math.abs(n - from) * 0.4 + Math.abs(n - BASS_CENTER) * 0.2 + Math.random() * 3 });
+  }
+  return options.length ? options.sort((a, b) => a.s - b.s)[0].n : from;
 }
 
 function togglePlay() {
@@ -2385,7 +2708,7 @@ function togglePlay() {
 }
 
 // Everything — chords, split bars, drums, bass and metronome clicks —
-// is scheduled on the audio clock (ctx.currentTime), a beat at a time and a
+// is scheduled on the audio clock (ctx.currentTime), a bar at a time and a
 // little ahead of when it's heard. setTimeout alone wobbles by tens of ms
 // and each timer drifts on its own, which is what made the clicks and
 // chords slide apart. The interval below only tops up the queue; it never
@@ -2412,51 +2735,46 @@ async function startLoop() {
   twoHandPrev = null;
   bassLast = null;
   resetPianoDynamics();
-  let barBeats = 4; // read once per bar, so a feel change lands on the next downbeat
   feelBarCount = -1;
-  let beatSec = 60 / bpm;
-  let nextBeatTime = ctx.currentTime + 0.03;
+  let beatSec = 60 / bpm; // a quarter note, in every time signature
+  let barStart = ctx.currentTime + 0.03;
+  let barLen = 0;       // in quarter notes
+  let clicks = [];      // where this bar's clicks fall: each beat, or each group in x/8
+  let nextBeatTime = barStart;
 
-  function scheduleBeat(t) {
-    if (beatInBar === 0) {
-      bar = bar + 1 > chordCount - 1 ? 0 : bar + 1;
-      // Tempo is read once per bar, so a change lands on the next downbeat.
-      beatSec = 60 / bpm;
-      barBeats = FEELS[feel].beats;
-      feelBarCount++;
-      advancePianoDynamics();
-      const shownBar = bar;
-      displayTimers.push(setTimeout(() => {
-        if (generation !== playGeneration) return;
-        currentBeat = shownBar;
-        renderGrid();
-      }, Math.max(0, (t - ctx.currentTime) * 1000)));
-    }
+  // Everything about a bar is read on its downbeat, so a change to the
+  // tempo, feel, time signature or chords lands at the next bar line.
+  function scheduleBar(t) {
+    bar = bar + 1 >= progression.length ? 0 : bar + 1;
+    beatSec = 60 / bpm;
+    feelBarCount++;
+    advancePianoDynamics();
+    const shownBar = bar;
+    displayTimers.push(setTimeout(() => {
+      if (generation !== playGeneration) return;
+      currentBar = shownBar;
+      showPlayingBar();
+    }, Math.max(0, (t - ctx.currentTime) * 1000)));
 
-    const chord = progression[bar];
-    const upcoming = progression[(bar + 1) % chordCount];
-    if (beatInBar === 0) {
-      if (feel === 'bossa' || feel === 'waltz') scheduleFeelPianoBar(chord, upcoming, t, beatSec, barBeats);
-      else scheduleCompBar(chord, upcoming, t, beatSec);
-    }
+    const m = barMeter(progression[bar]);
+    const segs = barSegments(bar);
+    const groups = barGroups(bar, segs);
+    barStart = t;
+    barLen = m.beats * 4 / m.unit;
+    clicks = m.unit === 8 ? groups.map(g => g.start) : Array.from({ length: m.beats }, (_, k) => k);
 
-    if (metronomeEnabled) playMetronomeClick(beatInBar === 0, t);
-    if (feel === 'waltz') scheduleWaltzDrums(beatInBar, t, beatSec, bar);
-    else if (feel === 'bossa') { if (beatInBar === 0) scheduleBossaDrumsBar(t, beatSec, bar); }
-    else if (feel === 'even8') scheduleEven8Drums(beatInBar, t, beatSec, bar);
-    else scheduleDrums(beatInBar, t, beatSec, bar);
-    if (beatInBar === 0) {
-      if (feel === 'swing') scheduleBassBar(chord, upcoming, t, beatSec);
-      else scheduleBassFeelBar(chord, upcoming, t, beatSec, barBeats);
-    }
-
-    beatInBar = (beatInBar + 1) % barBeats;
+    const upcoming = (barSegments((bar + 1) % progression.length)[0] || {}).chord;
+    if (segs.length) schedulePianoBar(segs, groups, m, upcoming, t, beatSec);
+    scheduleDrumsBar(groups, m, t, beatSec, bar);
+    if (segs.length) scheduleBassLine(segs, groups, m, upcoming, t, beatSec);
   }
 
   function tick() {
     while (nextBeatTime < ctx.currentTime + SCHEDULE_AHEAD_SEC) {
-      scheduleBeat(nextBeatTime);
-      nextBeatTime += beatSec;
+      if (beatInBar === 0) scheduleBar(nextBeatTime);
+      if (metronomeEnabled) playMetronomeClick(beatInBar === 0, nextBeatTime);
+      beatInBar = (beatInBar + 1) % clicks.length;
+      nextBeatTime = barStart + (beatInBar === 0 ? barLen : clicks[beatInBar]) * beatSec;
     }
     displayTimers = displayTimers.slice(-4);
   }
@@ -2479,11 +2797,11 @@ function stopLoop() {
   drumSources = [];
   bassSources.forEach(s => { try { s.stop(); } catch(e) {} });
   bassSources = [];
-  currentBeat = -1;
+  currentBar = -1;
   const btn = document.getElementById('btnPlayStop');
   btn.textContent = '▶\uFE0E'; // the selector keeps iOS from drawing an emoji
   btn.classList.remove('playing');
-  renderGrid();
+  showPlayingBar();
 }
 
 // SAVE
@@ -2492,15 +2810,12 @@ function saveProgression() {
   const entry = {
     id: Date.now(), // also doubles as the save date/time — see renderSaved()
     title: (titleInput.value || '').trim(),
-    chords: progression.map(c => {
-      const bar = { root: c.root, quality: c.quality.name };
-      if (c.spelling) bar.spelling = c.spelling;
-      if (c.second) {
-        bar.second = { root: c.second.root, quality: c.second.quality.name };
-        if (c.second.spelling) bar.second.spelling = c.second.spelling;
-      }
-      return bar;
-    }),
+    meter, feel, bpm,
+    bars: progression.map(({ chords, meter: own, dbl }) => ({
+      chords: chords.map(c => (c.bad ? c : { ...c, quality: c.quality.name })),
+      ...(own ? { meter: own } : {}),
+      ...(dbl ? { dbl } : {}),
+    })),
   };
   savedProgressions.unshift(entry);
   localStorage.setItem('chordLooper_saved', JSON.stringify(savedProgressions));
@@ -2515,28 +2830,17 @@ function saveProgression() {
 function loadProgression(id) {
   const entry = savedProgressions.find(e => e.id === id);
   if (!entry) return;
-  clearTuneSelection();
-  chordCount = entry.chords.length;
-  progression = entry.chords.map(c => {
-    const bar = {
-      root: c.root,
-      quality: QUALITIES.find(q => q.name === c.quality) || QUALITIES[0]
-    };
-    if (c.spelling) bar.spelling = c.spelling;
-    if (c.second) {
-      bar.second = {
-        root: c.second.root,
-        quality: QUALITIES.find(q => q.name === c.second.quality) || QUALITIES[0]
-      };
-      if (c.second.spelling) bar.second.spelling = c.second.spelling;
-    }
-    return bar;
-  });
-  const barCount = document.getElementById('barCount');
-  if (barCount) barCount.textContent = chordCount;
+  setMeter(entry.meter || '4/4', false);
+  if (entry.feel) setFeel(entry.feel);
+  if (entry.bpm) commitTempo(entry.bpm);
+  const revive = c => (c.bad ? { ...c } : { ...c, quality: qualityByName(c.quality) });
+  applyProgression(entry.bars
+    ? entry.bars.map(bar => ({ ...bar, chords: bar.chords.map(revive) }))
+    // Charts saved before December 2026: one chord a bar, or two with `second`.
+    : entry.chords.map(({ second, ...first }) =>
+        ({ chords: [{ ...first, beat: 0 }, ...(second ? [{ ...second, beat: 2 }] : [])].map(revive) })));
   document.getElementById('tuneSelect').value = 'saved:' + id;
   document.getElementById('saveTitleInput').value = entry.title || '';
-  renderGrid();
 }
 
 function deleteProgression(id) {
@@ -2609,15 +2913,12 @@ function renderSaved() {
   });
 }
 
-function handleOverlayClick(e) {
-  if (e.target === document.getElementById('chordPicker')) closePicker();
-}
-
 // Init
 decodeAllSamples();
-progression = Array.from({ length: chordCount }, randomChord);
+fillMeterMenu();
+const randomChart = bars => Array.from({ length: bars }, () => ({ chords: [{ beat: 0, ...randomChord() }] }));
+progression = randomChart(8);
 renderGrid();
-document.getElementById('barCount').textContent = chordCount;
 
 // Generate is best for practicing an idea, not recalling a tune note-for-
 // note, so the placeholder cycles through concept-style requests to show
@@ -2641,113 +2942,13 @@ function rotateGeneratePlaceholder() {
 }
 rotateGeneratePlaceholder();
 
-// ── Chord-list string parser ─────────────────────────────────────────────
-// Shared by the URL-param loader below and the AI progression generator —
-// parses a comma-separated shorthand like "Cm7,F7,Bbmaj7,Ebmaj7" into a
-// real progression array. Root name to index mapping:
-const CHORD_ROOT_MAP = {
-    'C': 0, 'C#': 1, 'Db': 1, 'D': 2, 'D#': 3, 'Eb': 3,
-    'E': 4, 'F': 5, 'F#': 6, 'Gb': 6, 'G': 7, 'G#': 8,
-    'Ab': 8, 'A': 9, 'A#': 10, 'Bb': 10, 'B': 11
-};
-
-// Loosens common typed variants before the exact-match lookup below: spelled-out
-// "flat"/"sharp", stray parens ("m7(b5)"), and spaces. Doesn't touch the min/m
-// or dash-for-minor question — those stay explicit entries in the map itself.
-function normalizeQualityInput(s) {
-    return s.replace(/flat/gi, 'b').replace(/sharp/gi, '#').replace(/[()]/g, '').replace(/\s+/g, '')
-        // Dash notation for minor is standard jazz shorthand (C-7, C-7b5, D-9,
-        // a bare "C-" for a minor triad) — always unambiguous here since it's
-        // the first character right after the root.
-        .replace(/^-/, 'min');
-}
-
-// Quality string to QUALITIES name mapping
-const CHORD_QUALITY_MAP = {
-    'maj': 'Maj', 'major': 'Maj', 'M': 'Maj',
-    'min': 'min', 'minor': 'min', 'm': 'min',
-    '7': '7', 'dom7': '7', 'dominant': '7',
-    'maj7': 'Maj7', 'M7': 'Maj7',
-    'min7': 'min7', 'm7': 'min7',
-    'dim7': 'dim7', 'o7': 'dim7',
-    'ø7': 'ø7', 'ø': 'ø7', 'half-dim': 'ø7', 'halfdim': 'ø7', 'half-diminished': 'ø7', 'halfdiminished': 'ø7',
-    'm7b5': 'ø7', 'min7b5': 'ø7', 'm7-5': 'ø7', 'min7-5': 'ø7',
-    'mmaj7': 'mMaj7', 'mM7': 'mMaj7',
-    'maj7#11': 'Maj7♯11', 'Maj7#11': 'Maj7♯11',
-    '9': '9', 'dom9': '9',
-    'maj9': 'Maj9', 'M9': 'Maj9',
-    'min9': 'min9', 'm9': 'min9',
-    'aug': 'Aug', '+': 'Aug',
-    'sus4': 'Sus4', 'sus': 'Sus4',
-    'sus2': 'Sus2',
-    '13': '13', 'dom13': '13',
-    'min11': 'min11', 'm11': 'min11',
-    'alt': '7alt', '7alt': '7alt',
-    // Tensions/alterations
-    '7b9': '7♭9',
-    '7#9': '7♯9',
-    '7#11': '7♯11',
-    '9#11': '9♯11',
-    '13#11': '13♯11',
-    '7#5': '7♯5', '7+5': '7♯5',
-    'maj7#5': 'Maj7♯5', 'M7#5': 'Maj7♯5',
-    'maj9#11': 'Maj9♯11', 'M9#11': 'Maj9♯11',
-    'm6/9': 'm6/9', 'min6/9': 'm6/9', 'm69': 'm6/9',
-    'mmaj9': 'mMaj9', 'mM9': 'mMaj9',
-    'm9b5': 'ø9', 'ø9': 'ø9', 'halfdim9': 'ø9',
-    '9sus4': '9sus4', '9sus': '9sus4',
-    '13sus4': '13sus4', '13sus': '13sus4'
-};
-
-function parseChordString(str) {
-    // Try to parse root + quality from a chord string like Cm7, F7, Bbmaj7
-    // First find root (1-2 chars + optional b/#)
-    const rootMatch = str.match(/^([A-G][b#]?)/);
-    if (!rootMatch) return null;
-    const rootStr = rootMatch[1];
-    const rootIdx = CHORD_ROOT_MAP[rootStr];
-    if (rootIdx === undefined) return null;
-
-    // Rest is quality
-    let qualStr = normalizeQualityInput(str.slice(rootStr.length).trim());
-    if (qualStr === '' || qualStr.toLowerCase() === 'maj' || qualStr === 'M') qualStr = 'Maj';
-
-    // Look up quality
-    const qualName = CHORD_QUALITY_MAP[qualStr] || CHORD_QUALITY_MAP[qualStr.toLowerCase()];
-    const quality = QUALITIES.find(q => q.name === qualName);
-    if (!quality) {
-        // Default to dom7 if unrecognized
-        return { root: rootIdx, quality: QUALITIES.find(q => q.name === '7') || QUALITIES[0] };
-    }
-    return { root: rootIdx, quality };
-}
-
-// Parses a full comma-separated chord list string, returning a progression
-// array (empty if nothing valid was found). A bar can hold two chords by
-// separating them with "|", e.g. "Dm7,G7|Cmaj7,Fmaj7" — bar 2 splits into
-// G7 for the first half and Cmaj7 for the second.
-function parseChordListString(chordsStr) {
-    const barStrings = (chordsStr || '').split(',').map(s => s.trim()).filter(Boolean);
-    return barStrings.map(barStr => {
-        if (barStr.includes('|')) {
-            const [firstStr, secondStr] = barStr.split('|').map(s => s.trim());
-            const first = parseChordString(firstStr);
-            const second = secondStr ? parseChordString(secondStr) : null;
-            if (!first) return null;
-            return second ? { ...first, second } : first;
-        }
-        return parseChordString(barStr);
-    }).filter(Boolean);
-}
-
 // Applies a parsed progression to the app state and re-renders.
-function applyProgression(parsed) {
-    if (!parsed.length) return false;
+function applyProgression(bars) {
+    if (!bars.length) return false;
     clearTuneSelection();
-    chordCount = parsed.length;
-    progression = parsed;
-    const barCount = document.getElementById('barCount');
-    if (barCount) barCount.textContent = chordCount;
+    editing = null;
+    addedBar = false;
+    progression = bars.slice(0, MAX_BARS);
     renderGrid();
     return true;
 }
@@ -2756,120 +2957,121 @@ function applyProgression(parsed) {
 // Chord changes only (no melodies or lyrics). Same shorthand as ?chords=:
 // bars separated by commas, "X|Y" for two chords in one bar. Roots keep the
 // accidental written here (F#7 stays F#7 even with the page set to flats).
-// No 6 or m6 quality exists yet, so tonic 6 chords are written as maj7 / m7.
+// Tonic 6 chords are written as maj7 / m7. `bpm` is a usual tempo for the
+// tune; `double` lists the bars that end a section (double bar line after).
 const TUNE_LIBRARY = [
-  { id: 'autumn-leaves', title: 'Autumn Leaves', key: 'G minor', form: 'AABC',
+  { id: 'autumn-leaves', title: 'Autumn Leaves', key: 'G minor', form: 'AABC', bpm: 140, double: [8, 16, 24],
     chords: 'Cm7,F7,Bbmaj7,Ebmaj7,Am7b5,D7,Gm7,Gm7,' +
             'Cm7,F7,Bbmaj7,Ebmaj7,Am7b5,D7,Gm7,Gm7,' +
             'Am7b5,D7,Gm7,Gm7,Cm7,F7,Bbmaj7,Ebmaj7,' +
             'Am7b5,D7,Gm7|C7,Fm7|Bb7,Ebmaj7,Am7b5|D7,Gm7,Gm7' },
-  { id: 'blue-bossa', title: 'Blue Bossa', key: 'C minor', form: '16 bars', feel: 'bossa',
+  { id: 'blue-bossa', title: 'Blue Bossa', key: 'C minor', form: '16 bars', feel: 'bossa', bpm: 150, double: [8],
     chords: 'Cm7,Cm7,Fm7,Fm7,Dm7b5,G7,Cm7,Cm7,' +
             'Ebm7,Ab7,Dbmaj7,Dbmaj7,Dm7b5,G7,Cm7,Dm7b5|G7' },
-  { id: 'satin-doll', title: 'Satin Doll', key: 'C', form: 'AABA',
+  { id: 'satin-doll', title: 'Satin Doll', key: 'C', form: 'AABA', bpm: 120, double: [8, 16, 24],
     chords: 'Dm7|G7,Dm7|G7,Em7|A7,Em7|A7,Am7|D7,Abm7|Db7,Cmaj7,Cmaj7,' +
             'Dm7|G7,Dm7|G7,Em7|A7,Em7|A7,Am7|D7,Abm7|Db7,Cmaj7,Cmaj7,' +
             'Gm7,C7,Fmaj7,Fmaj7,Am7,D7,Dm7,G7,' +
             'Dm7|G7,Dm7|G7,Em7|A7,Em7|A7,Am7|D7,Abm7|Db7,Cmaj7,Cmaj7' },
-  { id: 'all-the-things-you-are', title: 'All the Things You Are', key: 'Ab', form: 'AABA (36 bars)',
+  { id: 'all-the-things-you-are', title: 'All the Things You Are', key: 'Ab', form: 'AABA (36 bars)', bpm: 170, double: [8, 16, 24],
     chords: 'Fm7,Bbm7,Eb7,Abmaj7,Dbmaj7,G7,Cmaj7,Cmaj7,' +
             'Cm7,Fm7,Bb7,Ebmaj7,Abmaj7,Am7|D7,Gmaj7,Gmaj7,' +
             'Am7,D7,Gmaj7,Gmaj7,F#m7,B7,Emaj7,C7#5,' +
             'Fm7,Bbm7,Eb7,Abmaj7,Dbmaj7,Dbm7,Cm7,Bdim7,Bbm7,Eb7,Abmaj7,Gm7b5|C7' },
-  { id: 'solar', title: 'Solar', key: 'C minor', form: '12 bars',
+  { id: 'solar', title: 'Solar', key: 'C minor', form: '12 bars', bpm: 180,
     chords: 'CmMaj7,CmMaj7,Gm7,C7,Fmaj7,Fmaj7,Fm7,Bb7,Ebmaj7,Ebm7|Ab7,Dbmaj7,Dm7b5|G7' },
-  { id: 'take-the-a-train', title: 'Take the A Train', key: 'C', form: 'AABA',
+  { id: 'take-the-a-train', title: 'Take the A Train', key: 'C', form: 'AABA', bpm: 165, double: [8, 16, 24],
     chords: 'Cmaj7,Cmaj7,D7#11,D7#11,Dm7,G7,Cmaj7,Dm7|G7,' +
             'Cmaj7,Cmaj7,D7#11,D7#11,Dm7,G7,Cmaj7,Cmaj7,' +
             'Fmaj7,Fmaj7,Fmaj7,Fmaj7,D7,D7,Dm7,G7,' +
             'Cmaj7,Cmaj7,D7#11,D7#11,Dm7,G7,Cmaj7,Cmaj7' },
-  { id: 'so-what', title: 'So What', key: 'D dorian', form: 'AABA',
+  { id: 'so-what', title: 'So What', key: 'D dorian', form: 'AABA', bpm: 136, double: [8, 16, 24],
     chords: 'Dm7,Dm7,Dm7,Dm7,Dm7,Dm7,Dm7,Dm7,' +
             'Dm7,Dm7,Dm7,Dm7,Dm7,Dm7,Dm7,Dm7,' +
             'Ebm7,Ebm7,Ebm7,Ebm7,Ebm7,Ebm7,Ebm7,Ebm7,' +
             'Dm7,Dm7,Dm7,Dm7,Dm7,Dm7,Dm7,Dm7' },
-  { id: 'blues-for-alice', title: 'Blues for Alice', key: 'F', form: '12-bar Bird blues',
+  { id: 'blues-for-alice', title: 'Blues for Alice', key: 'F', form: '12-bar Bird blues', bpm: 165,
     chords: 'Fmaj7,Em7b5|A7,Dm7|G7,Cm7|F7,Bb7,Bbm7|Eb7,Am7|D7,Abm7|Db7,Gm7,C7,Fmaj7|D7,Gm7|C7' },
-  { id: 'rhythm-changes-bb', title: 'Rhythm Changes in B♭', key: 'Bb', form: 'AABA',
+  { id: 'rhythm-changes-bb', title: 'Rhythm Changes in B♭', key: 'Bb', form: 'AABA', bpm: 220, double: [8, 16, 24],
     chords: 'Bbmaj7|G7,Cm7|F7,Bbmaj7|G7,Cm7|F7,Fm7|Bb7,Ebmaj7|Edim7,Dm7|G7,Cm7|F7,' +
             'Bbmaj7|G7,Cm7|F7,Bbmaj7|G7,Cm7|F7,Fm7|Bb7,Ebmaj7|Edim7,Cm7|F7,Bbmaj7,' +
             'D7,D7,G7,G7,C7,C7,F7,F7,' +
             'Bbmaj7|G7,Cm7|F7,Bbmaj7|G7,Cm7|F7,Fm7|Bb7,Ebmaj7|Edim7,Cm7|F7,Bbmaj7' },
-  { id: 'giant-steps', title: 'Giant Steps', key: 'B', form: '16 bars',
+  { id: 'giant-steps', title: 'Giant Steps', key: 'B', form: '16 bars', bpm: 280, double: [8],
     chords: 'Bmaj7|D7,Gmaj7|Bb7,Ebmaj7,Am7|D7,Gmaj7|Bb7,Ebmaj7|F#7,Bmaj7,Fm7|Bb7,' +
             'Ebmaj7,Am7|D7,Gmaj7,C#m7|F#7,Bmaj7,Fm7|Bb7,Ebmaj7,C#m7|F#7' },
-  { id: 'stella-by-starlight', title: 'Stella by Starlight', key: 'Bb', form: '32 bars',
+  { id: 'stella-by-starlight', title: 'Stella by Starlight', key: 'Bb', form: '32 bars', bpm: 140, double: [8, 16, 24],
     chords: 'Em7b5,A7b9,Cm7,F7,Fm7,Bb7,Ebmaj7,Ab7,' +
             'Bbmaj7,Em7b5|A7b9,Dm7,Bbm7|Eb7,Fmaj7,Em7b5|A7b9,Am7b5,D7b9,' +
             'G7#5,G7#5,Cm7,Cm7,Ab7#11,Ab7#11,Bbmaj7,Bbmaj7,' +
             'Em7b5,A7b9,Dm7b5,G7b9,Cm7b5,F7b9,Bbmaj7,Bbmaj7' },
-  { id: 'there-will-never-be-another-you', title: 'There Will Never Be Another You', key: 'Eb', form: 'ABAC',
+  { id: 'there-will-never-be-another-you', title: 'There Will Never Be Another You', key: 'Eb', form: 'ABAC', bpm: 180, double: [8, 16, 24],
     chords: 'Ebmaj7,Ebmaj7,Dm7b5,G7b9,Cm7,Cm7,Bbm7,Eb7,' +
             'Abmaj7,Db7,Ebmaj7,Cm7,F7,F7,Fm7,Bb7,' +
             'Ebmaj7,Ebmaj7,Dm7b5,G7b9,Cm7,Cm7,Bbm7,Eb7,' +
             'Abmaj7,Db7,Ebmaj7,Am7|D7,Gm7,C7,Fm7|Bb7,Ebmaj7' },
-  { id: 'all-of-me', title: 'All of Me', key: 'C', form: 'ABAC',
+  { id: 'all-of-me', title: 'All of Me', key: 'C', form: 'ABAC', bpm: 160, double: [8, 16, 24],
     chords: 'Cmaj7,Cmaj7,E7,E7,A7,A7,Dm7,Dm7,' +
             'E7,E7,Am7,Am7,D7,D7,Dm7,G7,' +
             'Cmaj7,Cmaj7,E7,E7,A7,A7,Dm7,Dm7,' +
             'Fmaj7,Fm7,Cmaj7|Em7,A7,Dm7,G7,Cmaj7|Ebdim7,Dm7|G7' },
-  { id: 'beautiful-love', title: 'Beautiful Love', key: 'D minor', form: 'ABAC',
+  { id: 'beautiful-love', title: 'Beautiful Love', key: 'D minor', form: 'ABAC', bpm: 165, double: [8, 16, 24],
     chords: 'Em7b5,A7b9,Dm7,Dm7,Gm7,C7,Fmaj7,Em7b5|A7b9,' +
             'Dm7,Gm7,Bb7,A7,Dm7,G7#11,Em7b5,A7b9,' +
             'Em7b5,A7b9,Dm7,Dm7,Gm7,C7,Fmaj7,Em7b5|A7b9,' +
             'Dm7,Gm7,Bb7,A7,Dm7|B7,Bb7|A7,Dm7,Dm7' },
-  { id: 'softly-as-in-a-morning-sunrise', title: 'Softly, as in a Morning Sunrise', key: 'C minor', form: 'AABA',
+  { id: 'softly-as-in-a-morning-sunrise', title: 'Softly, as in a Morning Sunrise', key: 'C minor', form: 'AABA', bpm: 160, double: [8, 16, 24],
     chords: 'Cm7,Dm7b5|G7b9,Cm7,Dm7b5|G7b9,Cm7,Dm7b5|G7b9,Cm7,Dm7b5|G7b9,' +
             'Cm7,Dm7b5|G7b9,Cm7,Dm7b5|G7b9,Cm7,Dm7b5|G7b9,Cm7,Fm7|Bb7,' +
             'Ebmaj7,Ebmaj7,C7,C7,Fm7,F#dim7,G7,Dm7b5|G7b9,' +
             'Cm7,Dm7b5|G7b9,Cm7,Dm7b5|G7b9,Cm7,Dm7b5|G7b9,Cm7,Dm7b5|G7b9' },
-  { id: 'what-is-this-thing-called-love', title: 'What Is This Thing Called Love?', key: 'C', form: 'AABA',
+  { id: 'what-is-this-thing-called-love', title: 'What Is This Thing Called Love?', key: 'C', form: 'AABA', bpm: 210, double: [8, 16, 24],
     chords: 'Gm7b5,C7b9,Fm7,Fm7,Dm7b5,G7b9,Cmaj7,Cmaj7,' +
             'Gm7b5,C7b9,Fm7,Fm7,Dm7b5,G7b9,Cmaj7,Cmaj7,' +
             'Cm7,F7,Bbmaj7,Bbmaj7,Ab7,Ab7,G7,G7,' +
             'Gm7b5,C7b9,Fm7,Fm7,Dm7b5,G7b9,Cmaj7,Cmaj7' },
-  { id: 'just-friends', title: 'Just Friends', key: 'G', form: 'ABAC',
+  { id: 'just-friends', title: 'Just Friends', key: 'G', form: 'ABAC', bpm: 170, double: [8, 16, 24],
     chords: 'Cmaj7,Cmaj7,Cm7,F7,Gmaj7,Gmaj7,Bbm7,Eb7,' +
             'Am7,D7,Bm7,Em7,A7,A7,Am7,D7,' +
             'Cmaj7,Cmaj7,Cm7,F7,Gmaj7,Gmaj7,Bbm7,Eb7,' +
             'Am7,D7,F#m7b5|B7b9,Em7,A7,Am7|D7,Gmaj7,Dm7|G7' },
-  { id: 'misty', title: 'Misty', key: 'Eb', form: 'AABA',
+  { id: 'misty', title: 'Misty', key: 'Eb', form: 'AABA', feel: 'two', bpm: 66, double: [8, 16, 24],
     chords: 'Ebmaj7,Bbm7|Eb7,Abmaj7,Abm7|Db7,Ebmaj7|Cm7,Fm7|Bb7,Gm7|C7,Fm7|Bb7,' +
             'Ebmaj7,Bbm7|Eb7,Abmaj7,Abm7|Db7,Ebmaj7|Cm7,Fm7|Bb7,Ebmaj7,Ebmaj7,' +
             'Bbm7,Eb7b9,Abmaj7,Abmaj7,Am7,D7|F7,Gm7b5|C7b9,Fm7|Bb7,' +
             'Ebmaj7,Bbm7|Eb7,Abmaj7,Abm7|Db7,Ebmaj7|Cm7,Fm7|Bb7,Ebmaj7,Fm7|Bb7' },
-  { id: 'have-you-met-miss-jones', title: 'Have You Met Miss Jones?', key: 'F', form: 'AABA',
+  { id: 'have-you-met-miss-jones', title: 'Have You Met Miss Jones?', key: 'F', form: 'AABA', bpm: 170, double: [8, 16, 24],
     chords: 'Fmaj7,F#dim7,Gm7,C7,Am7,Dm7,Gm7,C7,' +
             'Fmaj7,F#dim7,Gm7,C7,Am7,Dm7,Cm7,F7,' +
             'Bbmaj7,Abm7|Db7,Gbmaj7,Em7|A7,Dmaj7,Abm7|Db7,Gbmaj7,Gm7|C7,' +
             'Fmaj7,F#dim7,Gm7,C7|Bb7,Am7|D7,Gm7|C7,Fmaj7,Gm7|C7' },
-  { id: 'night-and-day', title: 'Night and Day', key: 'C', form: 'ABABCB',
+  { id: 'night-and-day', title: 'Night and Day', key: 'C', form: 'ABABCB', bpm: 170, double: [8, 16, 24, 32, 40],
     chords: 'Dm7b5,G7b9,Cmaj7,Cmaj7,Dm7b5,G7b9,Cmaj7,Cmaj7,' +
             'F#m7b5,Fm7,Em7,Ebdim7,Dm7,G7,Cmaj7,Cmaj7,' +
             'Dm7b5,G7b9,Cmaj7,Cmaj7,Dm7b5,G7b9,Cmaj7,Cmaj7,' +
             'F#m7b5,Fm7,Em7,Ebdim7,Dm7,G7,Cmaj7,Cmaj7,' +
             'Ebmaj7,Ebmaj7,Cmaj7,Cmaj7,Ebmaj7,Ebmaj7,Cmaj7,Cmaj7,' +
             'F#m7b5,Fm7,Em7,Ebdim7,Dm7,G7,Cmaj7,Cmaj7' },
-  { id: 'ill-remember-april', title: 'I\'ll Remember April', key: 'G', form: 'ABA, 16-bar sections',
+  { id: 'ill-remember-april', title: 'I\'ll Remember April', key: 'G', form: 'ABA, 16-bar sections', bpm: 210, double: [16, 32],
     chords: 'Gmaj7,Gmaj7,Gmaj7,Gmaj7,Gm7,Gm7,Gm7,Gm7,' +
             'Am7b5,D7b9,Bm7b5,E7b9,Am7,D7,Gmaj7,Gmaj7,' +
             'Cm7,F7,Bbmaj7,Gm7,Cm7,F7,Bbmaj7,Bbmaj7,' +
             'Am7,D7,Gmaj7,Gmaj7,F#m7,B7,Emaj7,Am7|D7,' +
             'Gmaj7,Gmaj7,Gmaj7,Gmaj7,Gm7,Gm7,Gm7,Gm7,' +
             'Am7b5,D7b9,Bm7b5,E7b9,Am7,D7,Gmaj7,Gmaj7' },
-  { id: 'alone-together', title: 'Alone Together', key: 'D minor', form: 'AABA (44 bars)',
+  { id: 'alone-together', title: 'Alone Together', key: 'D minor', form: 'AABA (44 bars)', bpm: 140, double: [14, 28, 36],
     chords: 'Dm7,Em7b5|A7b9,Dm7,Em7b5|A7b9,Dm7,Am7b5|D7b9,Gm7,Gm7,' +
             'Bm7|E7,Gm7|C7,Fmaj7,Em7b5|A7b9,Dmaj7,Em7b5|A7b9,' +
             'Dm7,Em7b5|A7b9,Dm7,Em7b5|A7b9,Dm7,Am7b5|D7b9,Gm7,Gm7,' +
             'Bm7|E7,Gm7|C7,Fmaj7,Em7b5|A7b9,Dmaj7,Dmaj7,' +
             'Am7b5,D7b9,Gm7,Gm7,Gm7b5,C7b9,Fmaj7,Em7b5|A7b9,' +
             'Dm7,Em7b5|A7b9,Dm7,Em7b5|A7b9,Dm7|Bm7b5,Bb7|A7,Dm7,Em7b5|A7b9' },
-  { id: 'how-high-the-moon', title: 'How High the Moon', key: 'G', form: 'ABAC',
+  { id: 'how-high-the-moon', title: 'How High the Moon', key: 'G', form: 'ABAC', bpm: 200, double: [8, 16, 24],
     chords: 'Gmaj7,Gmaj7,Gm7,C7,Fmaj7,Fmaj7,Fm7,Bb7,' +
             'Ebmaj7,Am7b5|D7b9,Gm7,Am7b5|D7b9,Gmaj7,Am7|D7,Bm7|Bb7,Am7|D7,' +
             'Gmaj7,Gmaj7,Gm7,C7,Fmaj7,Fmaj7,Fm7,Bb7,' +
             'Ebmaj7,Am7b5|D7b9,Gmaj7,Am7|D7,Bm7|Bb7,Am7|D7,Gmaj7,Am7|D7' },
-  { id: 'cherokee', title: 'Cherokee', key: 'Bb', form: 'AABA (64 bars)',
+  { id: 'cherokee', title: 'Cherokee', key: 'Bb', form: 'AABA (64 bars)', bpm: 280, double: [16, 32, 48],
     chords: 'Bbmaj7,Bbmaj7,Fm7,Bb7,Ebmaj7,Ebmaj7,Ab7,Ab7,' +
             'Bbmaj7,Bbmaj7,C7,C7,Cm7,G7b9,Cm7,F7,' +
             'Bbmaj7,Bbmaj7,Fm7,Bb7,Ebmaj7,Ebmaj7,Ab7,Ab7,' +
@@ -2878,99 +3080,82 @@ const TUNE_LIBRARY = [
             'Am7,D7,Gmaj7,Gmaj7,Gm7,C7,Cm7,F7,' +
             'Bbmaj7,Bbmaj7,Fm7,Bb7,Ebmaj7,Ebmaj7,Ab7,Ab7,' +
             'Bbmaj7,Bbmaj7,C7,C7,Cm7,F7,Bbmaj7,Bbmaj7' },
-  { id: 'tune-up', title: 'Tune Up', key: 'D', form: '32 bars',
+  { id: 'tune-up', title: 'Tune Up', key: 'D', form: '32 bars', bpm: 230, double: [16],
     chords: 'Em7,A7,Dmaj7,Dmaj7,Dm7,G7,Cmaj7,Cmaj7,' +
             'Cm7,F7,Bbmaj7,Bbmaj7,Em7,F7,Bbmaj7,A7,' +
             'Em7,A7,Dmaj7,Dmaj7,Dm7,G7,Cmaj7,Cmaj7,' +
             'Cm7,F7,Bbmaj7,Bbmaj7,Em7,A7,Dmaj7,Dmaj7' },
-  { id: 'lady-bird', title: 'Lady Bird', key: 'C', form: '16 bars',
+  { id: 'lady-bird', title: 'Lady Bird', key: 'C', form: '16 bars', bpm: 180, double: [8],
     chords: 'Cmaj7,Cmaj7,Fm7,Bb7,Cmaj7,Cmaj7,Bbm7,Eb7,' +
             'Abmaj7,Abmaj7,Am7,D7,Dm7,G7,Cmaj7|Ebmaj7,Abmaj7|Dbmaj7' },
-  { id: 'confirmation', title: 'Confirmation', key: 'F', form: 'AABA',
+  { id: 'confirmation', title: 'Confirmation', key: 'F', form: 'AABA', bpm: 210, double: [8, 16, 24],
     chords: 'Fmaj7,Em7b5|A7b9,Dm7|G7,Cm7|F7,Bb7,Am7|D7,G7,Gm7|C7,' +
             'Fmaj7,Em7b5|A7b9,Dm7|G7,Cm7|F7,Bb7,Am7|D7,Gm7|C7,Fmaj7,' +
             'Cm7,F7,Bbmaj7,Bbmaj7,Ebm7,Ab7,Dbmaj7,Gm7|C7,' +
             'Fmaj7,Em7b5|A7b9,Dm7|G7,Cm7|F7,Bb7,Am7|D7,Gm7|C7,Fmaj7' },
-  { id: 'a-night-in-tunisia', title: 'A Night in Tunisia', key: 'D minor', form: 'AABA',
+  { id: 'a-night-in-tunisia', title: 'A Night in Tunisia', key: 'D minor', form: 'AABA', bpm: 180, double: [8, 16, 24],
     chords: 'Eb7,Dm7,Eb7,Dm7,Eb7,Dm7,Em7b5|A7b9,Dm7,' +
             'Eb7,Dm7,Eb7,Dm7,Eb7,Dm7,Em7b5|A7b9,Dm7,' +
             'Am7b5,D7b9,Gm7,Gm7,Gm7b5,C7b9,Fmaj7,Em7b5|A7b9,' +
             'Eb7,Dm7,Eb7,Dm7,Eb7,Dm7,Em7b5|A7b9,Dm7' },
-  { id: 'billies-bounce', title: 'Billie\'s Bounce', key: 'F', form: '12-bar blues',
+  { id: 'billies-bounce', title: 'Billie\'s Bounce', key: 'F', form: '12-bar blues', bpm: 165,
     chords: 'F7,Bb7,F7,Cm7|F7,Bb7,Bdim7,F7,Am7|D7,' +
             'Gm7,C7,F7|D7,Gm7|C7' },
-  { id: 'mr-pc', title: 'Mr. P.C.', key: 'C minor', form: '12-bar minor blues',
+  { id: 'mr-pc', title: 'Mr. P.C.', key: 'C minor', form: '12-bar minor blues', bpm: 250,
     chords: 'Cm7,Cm7,Cm7,Cm7,Fm7,Fm7,Cm7,Cm7,' +
             'Ab7,G7,Cm7,Dm7b5|G7b9' },
-  { id: 'countdown', title: 'Countdown', key: 'D', form: '16 bars',
+  { id: 'countdown', title: 'Countdown', key: 'D', form: '16 bars', bpm: 270, double: [8],
     chords: 'Em7|F7,Bbmaj7|Db7,Gbmaj7|A7,Dmaj7,Dm7|Eb7,Abmaj7|B7,Emaj7|G7,Cmaj7,' +
             'Cm7|Db7,Gbmaj7|A7,Dmaj7|F7,Bbmaj7,Em7,F7,Bbmaj7,Eb7' },
-  { id: 'maiden-voyage', title: 'Maiden Voyage', key: '', form: 'AABA', feel: 'even8',
+  { id: 'maiden-voyage', title: 'Maiden Voyage', key: '', form: 'AABA', feel: 'even8', bpm: 125, double: [8, 16, 24],
     chords: 'D9sus4,D9sus4,D9sus4,D9sus4,F9sus4,F9sus4,F9sus4,F9sus4,' +
             'D9sus4,D9sus4,D9sus4,D9sus4,F9sus4,F9sus4,F9sus4,F9sus4,' +
             'Eb9sus4,Eb9sus4,Eb9sus4,Eb9sus4,C#m11,C#m11,C#m11,C#m11,' +
             'D9sus4,D9sus4,D9sus4,D9sus4,F9sus4,F9sus4,F9sus4,F9sus4' },
-  { id: 'the-girl-from-ipanema', title: 'The Girl from Ipanema', key: 'F', form: 'AABA (40 bars)', feel: 'bossa',
+  { id: 'the-girl-from-ipanema', title: 'The Girl from Ipanema', key: 'F', form: 'AABA (40 bars)', feel: 'bossa', bpm: 130, double: [8, 16, 32],
     chords: 'Fmaj7,Fmaj7,G7,G7,Gm7,Gb7,Fmaj7,Gb7,' +
             'Fmaj7,Fmaj7,G7,G7,Gm7,Gb7,Fmaj7,Fmaj7,' +
             'Gbmaj7,Gbmaj7,B7,B7,F#m7,F#m7,D7,D7,' +
             'Gm7,Gm7,Eb7,Eb7,Am7,D7b9,Gm7,C7b9,' +
             'Fmaj7,Fmaj7,G7,G7,Gm7,Gb7,Fmaj7,Gb7' },
-  { id: 'black-orpheus', title: 'Black Orpheus', key: 'A minor', form: 'AB', feel: 'bossa',
+  { id: 'black-orpheus', title: 'Black Orpheus', key: 'A minor', form: 'AB', feel: 'bossa', bpm: 130, double: [16],
     chords: 'Am7,Bm7b5|E7b9,Am7,Bm7b5|E7b9,Am7,Dm7|G7,Cmaj7,A7b9,' +
             'Dm7,G7,Cmaj7,Fmaj7,Bm7b5,E7b9,Am7,Bm7b5|E7b9,' +
             'Am7,Bm7b5|E7b9,Am7,Bm7b5|E7b9,Em7b5,A7b9,Dm7,Dm7,' +
             'Dm7,Bm7b5|E7b9,Am7,Fmaj7,Bm7b5,E7b9,Am7,Bm7b5|E7b9' },
-  { id: 'wave', title: 'Wave', key: 'D', form: 'AABA (44 bars)', feel: 'bossa',
+  { id: 'wave', title: 'Wave', key: 'D', form: 'AABA (44 bars)', feel: 'bossa', bpm: 130, double: [12, 24, 32],
     chords: 'Dmaj7,Bbdim7,Am7,D7b9,Gmaj7,Gm7,F#7,B7,E7,Bb7|A7,Dm7,G7,' +
             'Dmaj7,Bbdim7,Am7,D7b9,Gmaj7,Gm7,F#7,B7,E7,Bb7|A7,Dm7,G7,' +
             'Gm7,C7,Fmaj7,Fmaj7,Fm7,Bb7,Ebmaj7,A7,' +
             'Dmaj7,Bbdim7,Am7,D7b9,Gmaj7,Gm7,F#7,B7,E7,Bb7|A7,Dm7,G7' },
-  { id: 'recorda-me', title: 'Recorda-Me', key: 'A minor', form: '16 bars', feel: 'bossa',
+  { id: 'recorda-me', title: 'Recorda-Me', key: 'A minor', form: '16 bars', feel: 'bossa', bpm: 170, double: [8],
     chords: 'Am7,Am7,Am7,Am7,Cm7,Cm7,Cm7,Cm7|F7,' +
             'Bbmaj7,Bbm7|Eb7,Abmaj7,Abm7|Db7,Gbmaj7,Gm7|C7,Fmaj7,E7#9' },
-  { id: 'someday-my-prince-will-come', title: 'Someday My Prince Will Come', key: 'Bb', form: 'ABAC', feel: 'waltz',
+  { id: 'someday-my-prince-will-come', title: 'Someday My Prince Will Come', key: 'Bb', form: 'ABAC', meter: '3/4', bpm: 140, double: [8, 16, 24],
     chords: 'Bbmaj7,D7#5,Ebmaj7,G7#5,Cm7,G7#5,C7,F7,' +
             'Dm7,Dbdim7,Cm7,F7,Dm7,Dbdim7,Cm7,F7,' +
             'Bbmaj7,D7#5,Ebmaj7,G7#5,Cm7,G7#5,C7,F7,' +
             'Fm7,Bb7,Ebmaj7,Edim7,Bbmaj7,Cm7|F7,Bbmaj7,Cm7|F7' },
-  { id: 'bluesette', title: 'Bluesette', key: 'Bb', form: '24 bars', feel: 'waltz',
+  { id: 'bluesette', title: 'Bluesette', key: 'Bb', form: '24 bars', meter: '3/4', bpm: 170, double: [8, 16],
     chords: 'Bbmaj7,Bbmaj7,Am7b5,D7b9,Gm7,C7,Fm7,Bb7,' +
             'Ebmaj7,Ebmaj7,Ebm7,Ab7,Dbmaj7,Dbmaj7,C#m7,F#7,' +
             'Bmaj7,Bmaj7,Cm7b5,F7b9,Dm7,G7,Cm7,F7' },
-  { id: 'footprints', title: 'Footprints', key: 'C minor', form: 'blues in 3', feel: 'waltz',
+  { id: 'footprints', title: 'Footprints', key: 'C minor', form: 'blues in 3', meter: '3/4', bpm: 165,
     chords: 'Cm7,Cm7,Cm7,Cm7,Cm7,Cm7,Cm7,Cm7,' +
             'Fm7,Fm7,Fm7,Fm7,Cm7,Cm7,Cm7,Cm7,' +
             'F#m7b5,F7#11,E7alt,A7alt,Cm7,Cm7,Cm7,Cm7' },
 ];
 
-// parseChordString plus the written accidental, so library spellings survive
-// the page-wide flats/sharps toggle (same rule as typed chords).
-function parseLibraryChord(str) {
-  const chord = parseChordString(str);
-  if (!chord) return null;
-  const acc = (str.match(/^[A-G]([b#]?)/) || [])[1];
-  if (acc === '#') chord.spelling = 'sharp';
-  else if (acc === 'b') chord.spelling = 'flat';
-  return chord;
-}
-
-function parseLibraryChords(chordsStr) {
-  return chordsStr.split(',').map(s => s.trim()).filter(Boolean).map(barStr => {
-    const [firstStr, secondStr] = barStr.split('|').map(s => s.trim());
-    const first = parseLibraryChord(firstStr);
-    const second = secondStr ? parseLibraryChord(secondStr) : null;
-    if (!first) return null;
-    return second ? { ...first, second } : first;
-  }).filter(Boolean);
-}
-
 function loadTune(id) {
   const tune = TUNE_LIBRARY.find(t => t.id === id);
   if (!tune) return false;
   if (isPlaying) stopLoop();
-  if (!applyProgression(parseLibraryChords(tune.chords))) return false;
+  setMeter(tune.meter || '4/4', false);
+  const bars = parseChordListString(tune.chords, true);
+  (tune.double || []).forEach(n => { bars[n - 1].dbl = true; });
+  if (!applyProgression(bars)) return false;
   setFeel(tune.feel || 'swing');
+  commitTempo(tune.bpm);
   document.getElementById('saveTitleInput').value = tune.title;
   document.getElementById('tuneSelect').value = id;
   // The bar count sits right beside this, so leave it out of the form.
@@ -2993,6 +3178,7 @@ function clearTuneSelection() {
 // The menu holds the library and the player's own saved progressions.
 function pickFromMenu(value) {
   if (value.startsWith('saved:')) loadProgression(Number(value.slice(6)));
+  else if (value === 'blank') blankChart();
   else if (value) loadTune(value);
   else clearTuneSelection();
 }
@@ -3001,7 +3187,7 @@ function renderTunes() {
   const select = document.getElementById('tuneSelect');
   if (!select) return;
   const current = select.value;
-  select.length = 1; // keep "Choose a tune…"
+  select.length = 2; // keep "Choose a tune…" and "Blank chart"
   select.querySelectorAll('optgroup').forEach(g => g.remove());
   const addGroup = (label, options) => {
     if (!options.length) return;
@@ -3025,36 +3211,32 @@ renderSaved(); // fills the saved list and the tune menu
     // BPM
     const bpmParam = params.get('bpm');
     if (bpmParam) {
-        bpm = Math.max(TEMPO_MIN, Math.min(TEMPO_MAX, parseInt(bpmParam)));
-        syncTempoControls(bpm);
+        commitTempo(bpmParam);
     }
 
-    // Bars
-    const barsParam = params.get('bars');
-    if (barsParam) {
-        const n = parseInt(barsParam);
-        chordCount = n;
-        const barCount = document.getElementById('barCount');
-        if (barCount) barCount.textContent = n;
-    }
+    // Time signature — format: 3/4 (see METERS)
+    const meterParam = params.get('meter');
+    if (meterParam) setMeter(meterParam);
 
-    // Chords — format: Cm7,F7,Bbmaj7,Ebmaj7
+    const barsParam = parseInt(params.get('bars'));
+    if (barsParam > 0) { progression = randomChart(Math.min(MAX_BARS, barsParam)); renderGrid(); }
+
+    // Chords — format: Cm7,F7,Bbmaj7|G7 ("|" splits a bar, "%" holds)
     const chordsParam = params.get('chords');
-    if (chordsParam) {
-        applyProgression(parseChordListString(chordsParam));
-    }
+    if (chordsParam) applyProgression(parseChordListString(chordsParam));
 
     // Tune — format: ?tune=autumn-leaves (an id from TUNE_LIBRARY). Sets its
     // own tempo unless ?bpm= is also given.
     const tuneParam = params.get('tune');
-    if (tuneParam && loadTune(tuneParam) && bpmParam) {
-        bpm = Math.max(TEMPO_MIN, Math.min(TEMPO_MAX, parseInt(bpmParam)));
-        syncTempoControls(bpm);
+    if (tuneParam && loadTune(tuneParam)) {
+        if (bpmParam) commitTempo(bpmParam);
+        if (meterParam) setMeter(meterParam);
     }
 
     // After the tune, so ?feel= overrides a tune's usual feel.
     const feelParam = params.get('feel');
-    if (feelParam && FEELS[feelParam]) setFeel(feelParam);
+    if (feelParam === 'waltz') { setFeel('swing'); setMeter('3/4'); } // its name before time signatures
+    else if (feelParam) setFeel(feelParam);
 })();
 
 // ── AI Progression Generator ──────────────────────────────────────────────
@@ -3084,6 +3266,7 @@ async function generateProgressionFromPrompt() {
         const data = await res.json();
         if (!data.ok) throw new Error(data.error || 'Something went wrong.');
 
+        if (meterFromTune) setMeter('4/4', false);
         const parsed = parseChordListString(data.result.chords);
         if (!parsed.length) throw new Error('Could not parse a progression from the response.');
         applyProgression(parsed);
@@ -3358,13 +3541,8 @@ function renderLeadSheetReview() {
     const chordsEl = document.getElementById('leadSheetChordsPreview');
     const notesEl = document.getElementById('leadSheetNotes');
 
-    const pill = (root, quality) =>
-        `<span class="saved-chord-pill"><span class="root">${noteNames()[root]}</span><span class="quality"> ${quality.display}</span></span>`;
-
-    chordsEl.innerHTML = leadSheetResult.parsed.map(chord => {
-        const first = pill(chord.root, chord.quality);
-        return chord.second ? first + pill(chord.second.root, chord.second.quality) : first;
-    }).join('');
+    chordsEl.innerHTML = leadSheetResult.parsed.map(bar =>
+        `<span class="saved-chord-pill">${bar.chords.map(chordLabelHTML).join('&ensp;') || '%'}</span>`).join('');
 
     if (leadSheetResult.notes) {
         notesEl.textContent = 'Note: ' + leadSheetResult.notes;
@@ -3378,6 +3556,7 @@ function renderLeadSheetReview() {
 
 function applyLeadSheetResult() {
     if (!leadSheetResult) return;
+    if (meterFromTune) setMeter('4/4', false);
     applyProgression(leadSheetResult.parsed); // tempo stays the player's
     discardLeadSheetResult();
 }
