@@ -1726,8 +1726,8 @@ function chordBeats(count, beats) {
 
 // "Cm7,F7,Bbmaj7|G7,%" → bars. "%" (or ".") holds the last chord. With
 // keepSpelling, roots keep the accidental as written.
-function parseChordListString(str, keepSpelling = false) {
-  const beats = METERS[meter].beats;
+function parseChordListString(str, keepSpelling = false, inMeter = meter) {
+  const beats = METERS[inMeter].beats;
   return (str || '').split(',').map(s => s.trim()).filter(Boolean).map(barStr => {
     const parts = barStr.split('|').map(s => s.trim()).filter(Boolean).slice(0, beats);
     const at = chordBeats(parts.length, beats);
@@ -1757,7 +1757,7 @@ function setNoteSpelling(mode) {
   renderGrid();
 }
 
-const MAX_BARS = 64; // Cherokee
+const MAX_BARS = 128; // Cherokee is 64; a chart read from a few pages can run longer
 const BARS_PER_LINE = 4;
 
 function stepBars(delta) {
@@ -3536,7 +3536,8 @@ window.addEventListener('drop', e => {
 // Must match the worker's own CHUNK_SIZE — only used here to show progress
 // ("Reading measures 5-8…"), the worker enforces the actual chunking.
 const LEAD_SHEET_CHUNK_SIZE = 4;
-const LEAD_SHEET_MAX_CHUNKS = 16; // safety cap — 64 measures, more than any standard needs
+const LEAD_SHEET_MAX_CHUNKS = 32; // safety cap — 128 measures, the most the chart holds (see MAX_BARS)
+const LEAD_SHEET_MAX_PAGES = 8; // the worker takes no more than this
 
 // If this chunk's measure range overlaps a section flagged as repeating an
 // earlier one (AABA's A2/A3 repeating A1, most commonly) AND we've already
@@ -3561,32 +3562,36 @@ function findChunkRepeatReference(sections, chunkStartBar, chunkEndBar, barChord
     return '';
 }
 
-// PDFs: render the first page to an image with pdf.js (loaded from the CDN
-// only when someone drops a PDF), then read it exactly like a photo.
+// PDFs: render each page to an image with pdf.js (loaded from the CDN
+// only when someone drops a PDF), then read them like photos.
 const PDFJS_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.min.mjs';
 const PDFJS_WORKER_URL = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@4.10.38/build/pdf.worker.min.mjs';
 let pdfjsLib = null;
 let leadSheetExtraNote = '';
 
-async function pdfFirstPageToImage(file) {
+async function pdfToImages(file) {
     if (!pdfjsLib) {
         pdfjsLib = await import(PDFJS_URL);
         pdfjsLib.GlobalWorkerOptions.workerSrc = PDFJS_WORKER_URL;
     }
     const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer() }).promise;
-    const page = await pdf.getPage(1);
-    const base = page.getViewport({ scale: 1 });
-    // Big enough for small chord symbols; the upload step scales it to 2400px anyway.
-    const viewport = page.getViewport({ scale: 2600 / Math.max(base.width, base.height) });
-    const canvas = document.createElement('canvas');
-    canvas.width = Math.round(viewport.width);
-    canvas.height = Math.round(viewport.height);
-    const g = canvas.getContext('2d');
-    g.fillStyle = '#fff'; // PDFs are often transparent; JPEG would turn that black
-    g.fillRect(0, 0, canvas.width, canvas.height);
-    await page.render({ canvasContext: g, viewport }).promise;
-    const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
-    return { image: new File([blob], 'page1.jpg', { type: 'image/jpeg' }), pages: pdf.numPages };
+    const images = [];
+    for (let n = 1; n <= Math.min(pdf.numPages, LEAD_SHEET_MAX_PAGES); n++) {
+        const page = await pdf.getPage(n);
+        const base = page.getViewport({ scale: 1 });
+        // Big enough for small chord symbols; the upload step scales it to 2400px anyway.
+        const viewport = page.getViewport({ scale: 2600 / Math.max(base.width, base.height) });
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.round(viewport.width);
+        canvas.height = Math.round(viewport.height);
+        const g = canvas.getContext('2d');
+        g.fillStyle = '#fff'; // PDFs are often transparent; JPEG would turn that black
+        g.fillRect(0, 0, canvas.width, canvas.height);
+        await page.render({ canvasContext: g, viewport }).promise;
+        const blob = await new Promise(r => canvas.toBlob(r, 'image/jpeg', 0.92));
+        images.push(new File([blob], `page${n}.jpg`, { type: 'image/jpeg' }));
+    }
+    return { images, pages: pdf.numPages };
 }
 
 async function handleLeadSheetUpload(file) {
@@ -3608,15 +3613,17 @@ async function handleLeadSheetUpload(file) {
     statusEl.textContent = 'Reading chords from photo…';
     statusEl.style.display = 'block';
     leadSheetExtraNote = '';
+    let files = [file]; // one image a page
 
     try {
         if (isPdf) {
             statusEl.textContent = 'Opening the PDF…';
-            const { image, pages } = await pdfFirstPageToImage(file);
-            if (pages > 1) leadSheetExtraNote = `Read page 1 of ${pages}.`;
-            file = image;
+            const pdf = await pdfToImages(file);
+            if (pdf.pages > pdf.images.length) leadSheetExtraNote = `Read the first ${pdf.images.length} of ${pdf.pages} pages.`;
+            files = pdf.images;
         }
-        const base64 = await resizeImageForUpload(file);
+        const [base64, ...morePages] = await Promise.all(files.map(f => resizeImageForUpload(f)));
+        const pageFields = { image: base64, mediaType: 'image/jpeg', ...(morePages.length ? { morePages } : {}) };
 
         // First, ask for the tune's overall form — most standards have a
         // fixed, well-known bar count and section structure the model can
@@ -3635,7 +3642,7 @@ async function handleLeadSheetUpload(file) {
             const formRes = await fetch(CHANGES_WORKER_URL, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ action: 'identifyLeadSheetForm', image: base64, mediaType: 'image/jpeg' }),
+                body: JSON.stringify({ action: 'identifyLeadSheetForm', ...pageFields }),
             });
             const formData = await formRes.json();
             if (formData.ok) {
@@ -3668,12 +3675,13 @@ async function handleLeadSheetUpload(file) {
         for (let i = 0; i < LEAD_SHEET_MAX_CHUNKS; i++) {
             const endBar = startBar + LEAD_SHEET_CHUNK_SIZE - 1;
             statusEl.textContent = `Reading measures ${startBar}–${endBar}…`;
-            const requestBody = { action: 'transcribeLeadSheet', image: base64, mediaType: 'image/jpeg', startBar };
+            const requestBody = { action: 'transcribeLeadSheet', ...pageFields, startBar };
             if (previousChord) {
                 requestBody.previousChord = previousChord;
                 requestBody.previousBar = previousBar;
             }
             if (totalBars) requestBody.totalBars = totalBars;
+            if (chartMeter) requestBody.meter = chartMeter;
             if (sections.length) {
                 const ref = findChunkRepeatReference(sections, startBar, endBar, barChordMap);
                 if (ref) requestBody.repeatReference = ref;
@@ -3691,19 +3699,16 @@ async function handleLeadSheetUpload(file) {
                 chordChunks.push(data.result.chords);
                 const bars = data.result.chords.split(',').filter(Boolean);
                 bars.forEach((barStr, idx) => { barChordMap[startBar + idx] = barStr; });
-                const lastBarTokens = bars[bars.length - 1].split('|').map(s => s.trim()).filter(Boolean);
-                previousChord = lastBarTokens[lastBarTokens.length - 1];
+                const written = bars.join('|').split('|').map(s => s.trim()).filter(c => c && c !== '%');
+                if (written.length) previousChord = written[written.length - 1]; // still sounding if this group is all holds
                 previousBar = startBar + bars.length - 1;
             }
             if (bpm === null && data.result.bpm) bpm = data.result.bpm;
             if (data.result.notes) notesParts.push(`(m.${startBar}) ${data.result.notes}`);
 
-            // Two independent "are we done" signals: the model's own
-            // judgment, and — when we know the target — simply whether
-            // we've reached it. Either one stopping is enough.
-            const doneByModel = data.result.isLastChunk;
-            const doneByCount = totalBars && endBar >= totalBars;
-            if (doneByModel || doneByCount) { hitSafetyCap = false; break; }
+            // The page decides when the chart is over, not the bar count from
+            // the first look, which can fall short on an unfamiliar tune.
+            if (data.result.isLastChunk) { hitSafetyCap = false; break; }
             startBar += LEAD_SHEET_CHUNK_SIZE;
         }
 
@@ -3712,10 +3717,10 @@ async function handleLeadSheetUpload(file) {
         }
 
         const chords = chordChunks.join(',');
-        const parsed = parseChordListString(chords);
+        const parsed = parseChordListString(chords, true, METERS[chartMeter] ? chartMeter : '4/4'); // spelled as on the page
         if (!parsed.length) throw new Error('Could not read a progression from that photo.');
 
-        leadSheetResult = { parsed, chords, meter: chartMeter, notes: [leadSheetExtraNote, ...notesParts].filter(Boolean).join(' ') };
+        leadSheetResult = { parsed, meter: chartMeter, notes: [leadSheetExtraNote, ...notesParts].filter(Boolean).join(' ') };
         renderLeadSheetReview();
         statusEl.style.display = 'none';
     } catch (e) {
@@ -3749,7 +3754,7 @@ function applyLeadSheetResult() {
     if (!leadSheetResult) return;
     if (METERS[leadSheetResult.meter]) setMeter(leadSheetResult.meter, false);
     else if (meterFromTune) setMeter('4/4', false);
-    applyProgression(parseChordListString(leadSheetResult.chords)); // again, now that the meter is set; tempo stays the player's
+    applyProgression(leadSheetResult.parsed); // tempo stays the player's
     discardLeadSheetResult();
 }
 
