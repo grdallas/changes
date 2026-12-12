@@ -3687,13 +3687,28 @@ async function handleLeadSheetUpload(file) {
                 if (ref) requestBody.repeatReference = ref;
             }
 
-            const res = await fetch(CHANGES_WORKER_URL, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify(requestBody),
-            });
-            const data = await res.json();
-            if (!data.ok) throw new Error(data.error || 'Something went wrong.');
+            let data = null, failure = '';
+            for (let tries = 0; tries < 2 && !data; tries++) {
+                try {
+                    const res = await fetch(CHANGES_WORKER_URL, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify(requestBody),
+                    });
+                    const reply = await res.json();
+                    if (reply.ok) data = reply;
+                    else failure = reply.error || 'Something went wrong.';
+                } catch (e) {
+                    failure = "Couldn't reach the chart reader.";
+                }
+            }
+            if (!data) {
+                if (!chordChunks.length) throw new Error(failure);
+                // keep what's been read rather than throwing the whole chart away
+                notesParts.push(`Stopped at bar ${startBar}: ${failure}`);
+                hitSafetyCap = false;
+                break;
+            }
 
             if (data.result.chords) {
                 chordChunks.push(data.result.chords);
