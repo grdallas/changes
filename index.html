@@ -103,18 +103,47 @@
     font-style: italic;
   }
 
-  /* PLAYER — one row. Drums, bass and piano have no switches: they come
-     with the feel. Tensions is how the piano voices the chords. */
+  /* PLAYER — one row. What the band plays comes with the feel; the row under
+     it (.band) sets how much each instrument does. Tensions is how the piano
+     voices the chords. */
   .player {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: 8px 14px;
-    margin: 12px 0;
+    margin: 12px 0 0;
     padding: 12px 0;
     border-top: 1px solid var(--border);
+  }
+  .band {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 4px 28px;
+    margin: 0 0 12px;
+    padding: 0 0 12px;
     border-bottom: 1px solid var(--border);
   }
+  .part { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .part input {
+    -webkit-appearance: none;
+    appearance: none;
+    flex: 1;
+    min-width: 0;
+    width: 0;
+    height: 24px;
+    margin: 0;
+    cursor: pointer;
+    /* a hairline with a tick at each of the four steps */
+    background:
+      linear-gradient(var(--border), var(--border)) center / 100% 1px no-repeat,
+      linear-gradient(90deg, var(--border) 1px, transparent 1px) 6px center / calc((100% - 13px) / 3) 7px repeat-x;
+  }
+  .part input::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 18px; border: none; border-radius: 0; background: var(--ink); }
+  .part input::-moz-range-thumb { width: 12px; height: 18px; border: none; border-radius: 0; background: var(--ink); }
+  .part input:hover::-webkit-slider-thumb { background: var(--amber); }
+  .part input:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+  .part output { width: 3.9em; font-size: 0.78rem; color: var(--ink-muted); }
+  .part.off output { color: var(--amber); font-weight: 600; }
   .player .toggle { height: 32px; }
   .player #btnTensions { margin-left: auto; }
 
@@ -656,6 +685,10 @@
       .sq-btn { min-width: 32px; height: 32px; }
     }
     @media (max-width: 659px) {
+      .band { gap: 4px 16px; }
+      .part { flex-wrap: wrap; gap: 0 6px; justify-content: space-between; }
+      .part input { order: 1; flex: 1 0 100%; width: 100%; }
+      .part output { width: auto; }
       .editor { order: 1; grid-column: 1 / -1; padding: 12px 6px 10px; background: var(--active-bg); box-shadow: inset 0 0 0 2px var(--amber); }
       .cell input { font-size: 1rem; } /* 16px, or iPhones zoom in on focus */
       .open-tools .menu { height: 32px; }
@@ -727,6 +760,11 @@
     </label>
     <button class="sq-btn toggle active" id="btnTensions" onclick="toggleTensions()" title="On: the piano adds 9ths, 13ths and alterations. Off: only what's written.">Tensions</button>
     <button class="sq-btn toggle" id="btnMetronome" onclick="toggleMetronome()" title="Metronome click on or off">Click</button>
+  </div>
+  <div class="band" role="group" aria-label="How much each instrument plays">
+    <label class="part"><span class="label">Piano</span><input type="range" id="act-piano" min="0" max="3" step="1" value="2" oninput="setActivity('piano', this.value)"><output id="actOut-piano">Normal</output></label>
+    <label class="part"><span class="label">Bass</span><input type="range" id="act-bass" min="0" max="3" step="1" value="2" oninput="setActivity('bass', this.value)"><output id="actOut-bass">Normal</output></label>
+    <label class="part"><span class="label">Drums</span><input type="range" id="act-drums" min="0" max="3" step="1" value="2" oninput="setActivity('drums', this.value)"><output id="actOut-drums">Normal</output></label>
   </div>
 
   <!-- The chart -->
@@ -2234,6 +2272,13 @@ const SNARE_FIGURES = [
   { id: 'and1-four', hits: [['0s', 'g'], ['3', 'g']] },
   { id: 'and4', hits: [['3s', 'm']] },
 ];
+const SNARE_BUSY = [ // drums on More
+  { id: 'b-ands',     hits: [['0s', 'g'], ['1s', 'm'], ['2s', 'g']] },
+  { id: 'b-trip2',    hits: [['1', 'g'], ['1t', 'g'], ['1s', 'm'], ['3', 'g']] },
+  { id: 'b-trip3',    hits: [['2', 'g'], ['2t', 'g'], ['2s', 'm'], ['3s', 'g']] },
+  { id: 'b-charles',  hits: [['0', 'g'], ['1s', 'm'], ['3', 'g']] },
+  { id: 'b-and1-and3',hits: [['0s', 'm'], ['2s', 'm'], ['3', 'g']] },
+];
 const SNARE_LAYERS = { g: [0, 1], m: [2, 3], a: [4, 5] };
 let snareLastFigure = null;
 
@@ -2258,27 +2303,29 @@ function scheduleDrums(beatInBar, t, beatSec, bar) {
   else playDrum('ride', t, beatInBar % 2 === 1 ? 1.0 : 0.85);
   if (beatInBar % 2 === 1) {
     // The "da" skip note: the soft layer, so it's darker as well as quieter.
-    playDrum('rideSoft', t + beatSec * swing, 2.0);
+    if (band.drums > 1 || beatInBar === 3) playDrum('rideSoft', t + beatSec * swing, 2.0);
     playDrum('hat', t, 1.0);
-  }
+  } else if (band.drums === 3 && Math.random() < 0.2) playDrum('rideSoft', t + beatSec * swing, 1.8);
 
   // The rest is decided once per bar, on the downbeat (the piano has
   // already chosen its rhythm for the bar by then).
   if (beatInBar !== 0) return;
   if (bar === 0) playDrum('kick', t, 1.0); // bomb at the top of the chorus
+  if (band.drums === 1) return;
 
+  const more = band.drums === 3;
   const pianoPushes = compPushedIntoBar;
-  const options = SNARE_FIGURES.filter(f => f.id !== snareLastFigure);
+  const options = (more ? SNARE_BUSY : SNARE_FIGURES).filter(f => f.id !== snareLastFigure);
   const fig = options[Math.floor(Math.random() * options.length)];
   snareLastFigure = fig.id;
   let hits = fig.hits.slice();
-  if (feel === 'two' && Math.random() < 0.6) hits = []; // a two-feel leaves more air
+  if (feel === 'two' && !more && Math.random() < 0.6) hits = []; // a two-feel leaves more air
   if (pianoPushes) {
     // Catch the piano's push on the and-of-4: kick usually, snare sometimes.
     hits = hits.filter(([code]) => code !== '3s');
     if (Math.random() < 0.75) playDrum('kick', t + 3 * beatSec + swing * beatSec, 0.9);
     if (Math.random() < 0.5) hits.push(['3s', 'a']);
-  } else if (Math.random() < 0.08) {
+  } else if (Math.random() < (more ? 0.45 : 0.08)) {
     // An occasional unprompted bomb.
     playDrum('kick', t + (Math.random() < 0.5 ? 1 : 3) * beatSec + swing * beatSec, 0.8);
   }
@@ -2406,6 +2453,25 @@ function setFeel(name) {
   document.getElementById('feelSelect').value = name;
 }
 
+// ── How busy each instrument is ──
+// 0 off, 1 less, 2 normal, 3 more. Read at each bar line, like the feel.
+//   piano  less: one long chord a bar, with rests   more: three- and four-hit figures
+//   bass   less: half notes or roots only           more: skips and lead-in notes
+//   drums  less: time only, no comping              more: snare and kick comp every bar
+const ACTIVITY = ['Off', 'Less', 'Normal', 'More'];
+const band = { piano: 2, bass: 2, drums: 2 };
+
+function setActivity(part, level) {
+  level = Math.max(0, Math.min(3, parseInt(level, 10)));
+  if (!(part in band) || !Number.isFinite(level)) return;
+  band[part] = level;
+  const input = document.getElementById('act-' + part);
+  input.value = level;
+  input.setAttribute('aria-valuetext', ACTIVITY[level]);
+  input.closest('.part').classList.toggle('off', level === 0);
+  document.getElementById('actOut-' + part).textContent = ACTIVITY[level];
+}
+
 // [position, length, velocity]; "s" = swung and.
 const WALTZ_FIGURES = [
   { id: 'w-two-three', hits: [['1', 0.5, 0.8], ['2', 0.5, 0.8]] },
@@ -2429,25 +2495,34 @@ function scheduleWaltzDrums(beatInBar, t, beatSec, bar) {
   if (bar === 0 && beatInBar === 0) playDrum('rideHard', t, 0.8);
   else playDrum('ride', t, beatInBar === 0 ? 0.9 : 0.8);
   if (beatInBar === 1) {
-    playDrum('rideSoft', t + beatSec * swing, 2.0); // ding, ding-da ding
+    if (band.drums > 1) playDrum('rideSoft', t + beatSec * swing, 2.0); // ding, ding-da ding
     playDrum('hat', t, 1.0);
   }
   if (beatInBar !== 0) return;
   if (bar === 0) playDrum('kick', t, 1.0);
-  else if (Math.random() < 0.5) playDrum('kick', t, 0.5); // light kick on 1
-  const figs = [[], [], [['1s', 'g']], [['2s', 'g']], [['2', 'm']], [['0s', 'g'], ['2s', 'g']]];
+  else if (band.drums > 1 && Math.random() < 0.5) playDrum('kick', t, 0.5); // light kick on 1
+  if (band.drums === 1) return;
+  if (band.drums === 3 && Math.random() < 0.35) playDrum('kick', t + (1 + swing) * beatSec, 0.7);
+  const figs = band.drums === 3
+    ? [[['0s', 'g'], ['1s', 'm']], [['1', 'g'], ['1t', 'g'], ['1s', 'm']], [['0s', 'g'], ['2', 'm'], ['2s', 'g']], [['1s', 'm'], ['2s', 'g']]]
+    : [[], [], [['1s', 'g']], [['2s', 'g']], [['2', 'm']], [['0s', 'g'], ['2s', 'g']]];
   figs[Math.floor(Math.random() * figs.length)].forEach(([code, layer]) => playSnare(layer, t + drumPos(code, swing) * beatSec));
 }
 
 function scheduleEven8Drums(beatInBar, t, beatSec, bar, beats) {
   if (bar === 0 && beatInBar === 0) playDrum('rideHard', t, 0.8);
   else playDrum('ride', t, beatInBar % 2 === 0 ? 0.85 : 0.75);
-  playDrum('rideSoft', t + beatSec / 2, 1.6);
+  if (band.drums > 1) playDrum('rideSoft', t + beatSec / 2, 1.6);
   if (beatInBar % 2 === 1) playDrum('hat', t, 0.9);
   if (beatInBar !== 0) return;
   playDrum('kick', t, bar === 0 ? 1.0 : 0.55);
-  if (beats > 2 && Math.random() < 0.4) playDrum('kick', t + 2.5 * beatSec, 0.4);
-  const figs = [[], [], [['1s', 'g'], ['3s', 'g']], [['2s', 'g']], [['3', 'm']], [['1s', 'g'], ['2', 'g']]];
+  if (band.drums === 1) return;
+  const more = band.drums === 3;
+  if (beats > 2 && Math.random() < (more ? 0.85 : 0.4)) playDrum('kick', t + 2.5 * beatSec, more ? 0.6 : 0.4);
+  if (more && Math.random() < 0.4) playDrum('kick', t + 1.5 * beatSec, 0.5);
+  const figs = more
+    ? [[['1s', 'g'], ['2', 'm'], ['3s', 'g']], [['0s', 'g'], ['1s', 'm'], ['3', 'g']], [['1', 'm'], ['2s', 'g'], ['3s', 'g']], [['0s', 'g'], ['1', 'g'], ['3', 'm']]]
+    : [[], [], [['1s', 'g'], ['3s', 'g']], [['2s', 'g']], [['3', 'm']], [['1s', 'g'], ['2', 'g']]];
   figs[Math.floor(Math.random() * figs.length)].filter(([code]) => parseInt(code, 10) < beats).forEach(([code, layer]) => playSnare(layer, t + drumPos(code, 0.5) * beatSec));
 }
 
@@ -2473,12 +2548,72 @@ const COMP_TWO = [ // two beats, one chord
 ];
 const BOSSA_COMP = { 2: [[0], [0.5]], 3: [[0, 1.5], [0, 2]], 4: BOSSA_CLAVE };
 
+// The piano on Less: one long chord.
+const COMP_SPARSE = {
+  4: [
+    { id: 'l-one',  hits: [['0', 3.2, 0.9]] },
+    { id: 'l-and1', hits: [['0s', 2.4, 0.85]] },
+    { id: 'l-and2', hits: [['1s', 2.0, 0.85]] },
+    { id: 'l-three',hits: [['2', 1.7, 0.85]] },
+  ],
+  3: [
+    { id: 'lw-one', hits: [['0', 2.6, 0.9]] },
+    { id: 'lw-two', hits: [['1', 1.7, 0.8]] },
+    { id: 'lw-and2',hits: [['1s', 1.2, 0.85]] },
+  ],
+  2: [{ id: 'lt-one', hits: [['0', 1.8, 0.85]] }, { id: 'lt-and', hits: [['0s', 1.2, 0.8]] }],
+};
+// The piano on More.
+const COMP_BUSY = {
+  4: [
+    { id: 'm-char4',  hits: [['0', 0.6, 1.0], ['1s', 0.5, 0.85], ['3', 0.5, 0.8]] },
+    { id: 'm-ands',   hits: [['0s', 0.5, 0.85], ['1s', 0.5, 0.85], ['3', 0.6, 0.85]] },
+    { id: 'm-and3',   hits: [['0', 0.5, 0.9], ['1s', 0.5, 0.8], ['2s', 1.0, 0.85]] },
+    { id: 'm-two',    hits: [['1', 0.45, 0.8], ['2s', 0.5, 0.85], ['3', 0.4, 0.75]] },
+    { id: 'm-pairs',  hits: [['0', 0.4, 0.9], ['0s', 0.5, 0.75], ['2', 0.4, 0.85], ['2s', 0.8, 0.8]] },
+    { id: 'm-late',   hits: [['1s', 0.5, 0.85], ['2s', 0.5, 0.85], ['3', 0.4, 0.7]] },
+  ],
+  3: [
+    { id: 'mw-a', hits: [['0', 0.6, 0.95], ['1s', 0.4, 0.8], ['2', 0.6, 0.8]] },
+    { id: 'mw-b', hits: [['0s', 0.5, 0.85], ['1s', 0.8, 0.85]] },
+    { id: 'mw-c', hits: [['1', 0.5, 0.8], ['2', 0.4, 0.8], ['2s', 0.3, 0.7]] },
+    { id: 'mw-d', hits: [['0', 0.4, 0.9], ['0s', 0.6, 0.75], ['2', 0.6, 0.8]] },
+  ],
+  2: [
+    { id: 'mt-a', hits: [['0', 0.5, 0.9], ['1', 0.5, 0.75]] },
+    { id: 'mt-b', hits: [['0', 0.5, 0.9], ['1s', 0.3, 0.8]] },
+    { id: 'mt-c', hits: [['0s', 0.4, 0.85], ['1s', 0.3, 0.8]] },
+  ],
+};
+const COMP_SPLIT_BUSY = {
+  4: [
+    { id: 'ms-quarters', hits: [['0', 'a', 0.5, 0.9], ['1', 'a', 0.45, 0.75], ['2', 'b', 0.5, 0.9], ['3', 'b', 0.45, 0.75]] },
+    { id: 'ms-push',     hits: [['0', 'a', 0.6, 0.9], ['1s', 'b', 0.9, 0.9], ['3', 'b', 0.5, 0.75]] },
+    { id: 'ms-pairs',    hits: [['0', 'a', 0.4, 0.9], ['0s', 'a', 0.8, 0.75], ['2', 'b', 0.4, 0.85], ['2s', 'b', 0.9, 0.8]] },
+    { id: 'ms-two',      hits: [['1', 'a', 0.5, 0.8], ['2', 'b', 0.6, 0.85], ['3', 'b', 0.45, 0.75]] },
+    { id: 'ms-late',     hits: [['0s', 'a', 0.6, 0.85], ['1s', 'b', 0.8, 0.85], ['3', 'b', 0.5, 0.75]] },
+  ],
+  3: [
+    { id: 'mws-a', hits: [['0', 'a', 0.6, 0.9], ['1', 'a', 0.6, 0.75], ['2', 'b', 0.8, 0.85]] },
+    { id: 'mws-b', hits: [['0s', 'a', 0.8, 0.85], ['2', 'b', 0.4, 0.85], ['2s', 'b', 0.3, 0.7]] },
+    { id: 'mws-c', hits: [['1', 'a', 0.6, 0.8], ['2', 'b', 0.4, 0.85], ['2s', 'b', 0.3, 0.7]] },
+  ],
+};
+const BOSSA_COMP_BUSY = {
+  2: [[0, 1.5], [0.5, 1]],
+  3: [[0, 1, 1.5], [0, 1.5, 2]],
+  4: [[0, 1, 1.5, 3], [0.5, 1, 2.5, 3.5]],
+};
+let compLastChord = null; // the last chord the piano sounded
+
 function sameChord(a, b) { return a.root === b.root && a.quality === b.quality && a.bass === b.bass; }
 
 function schedulePianoBar(segs, groups, m, upcoming, barStart, beatSec) {
   const swing = feelSwing();
   const pushedIn = compPushedIntoBar;
   compPushedIntoBar = false;
+  const less = band.piano === 1, more = band.piano === 3;
+  if (band.piano === 0) return;
   const end = m.beats * 4 / m.unit;
   const at = pos => segs.filter(s => s.start <= pos + 0.001).pop().chord;
   const hits = []; // { pos, chord, len, vel }
@@ -2496,12 +2631,14 @@ function schedulePianoBar(segs, groups, m, upcoming, barStart, beatSec) {
 
     if (m.unit === 8) { // 6/8, 7/8: chords sit on the group starts
       if (inner.length) perChord();
-      else if (!skipOne && (gi === 0 || changes || Math.random() < 0.55)) hits.push({ pos: g.start, chord: at(g.start), len: 1.2, vel: gi === 0 ? 0.9 : 0.8 });
+      else if (!skipOne && (gi === 0 || changes || Math.random() < [0, 0, 0.55, 1][band.piano])) hits.push({ pos: g.start, chord: at(g.start), len: less ? 3 : 1.2, vel: gi === 0 ? 0.9 : 0.8 });
+      if (more && !inner.length && Math.random() < 0.45) hits.push({ pos: g.start + g.len - 0.5, chord: at(g.start), len: 0.4, vel: 0.7 });
       return;
     }
     if (feel === 'bossa') {
-      const pattern = BOSSA_COMP[g.len][feelBarCount % 2];
-      pattern.forEach((pos, k) => hits.push({ pos: g.start + pos, chord: at(g.start + pos), len: 2, vel: k === 0 ? 0.95 : 0.85 }));
+      let pattern = (more ? BOSSA_COMP_BUSY : BOSSA_COMP)[g.len][feelBarCount % 2];
+      if (less) pattern = pattern.slice(0, 1);
+      pattern.forEach((pos, k) => hits.push({ pos: g.start + pos, chord: at(g.start + pos), len: less ? 3 : 2, vel: k === 0 ? 0.95 : 0.85 }));
       // A new chord always sounds when it arrives.
       [...(changes ? [{ start: g.start }] : []), ...inner].forEach(s => {
         if (!hits.some(h => h.pos === s.start)) hits.push({ pos: s.start, chord: at(s.start), len: 1, vel: 0.85 });
@@ -2509,14 +2646,17 @@ function schedulePianoBar(segs, groups, m, upcoming, barStart, beatSec) {
       return;
     }
     if (!inner.length) {
-      if (gi > 0 && !changes && Math.random() < 0.35) return; // let the bar breathe
-      let list = g.len === 4 ? (skipOne ? COMP_AFTER_PUSH : COMP_FIGURES) : g.len === 3 ? WALTZ_FIGURES : COMP_TWO;
-      if (skipOne && g.len !== 4) list = list.filter(f => f.hits[0][0] !== '0');
+      if (gi > 0 && !changes && Math.random() < [1, 1, 0.35, 0][band.piano]) return; // let the bar breathe
+      if (less && compLastChord && sameChord(compLastChord, at(g.start)) && Math.random() < 0.5) return;
+      const busy = more && Math.random() < 0.75;
+      let list = less && !skipOne ? COMP_SPARSE[g.len] : busy ? COMP_BUSY[g.len] : g.len === 4 ? (skipOne ? COMP_AFTER_PUSH : COMP_FIGURES) : g.len === 3 ? WALTZ_FIGURES : COMP_TWO;
+      if (skipOne && (busy || g.len !== 4)) list = list.filter(f => f.hits[0][0] !== '0');
       pickFigure(list).hits.forEach(([code, len, vel]) =>
         hits.push({ pos: g.start + compPos(code, swing), chord: at(g.start), len, vel }));
     } else if (inner.length === 1 && inner[0].start - g.start === 2) {
-      let list = g.len === 4 ? (skipOne ? COMP_SPLIT_AFTER_PUSH : COMP_SPLIT) : WALTZ_SPLIT;
-      if (skipOne && g.len !== 4) list = list.filter(f => f.hits[0][0] !== '0');
+      const busy = more && Math.random() < 0.75;
+      let list = busy ? COMP_SPLIT_BUSY[g.len] : g.len === 4 ? (skipOne ? COMP_SPLIT_AFTER_PUSH : COMP_SPLIT) : WALTZ_SPLIT;
+      if (skipOne && (busy || g.len !== 4)) list = list.filter(f => f.hits[0][0] !== '0');
       pickFigure(list).hits.forEach(([code, which, len, vel]) =>
         hits.push({ pos: g.start + compPos(code, swing), chord: which === 'a' ? at(g.start) : inner[0].chord, len, vel }));
     } else perChord();
@@ -2529,10 +2669,11 @@ function schedulePianoBar(segs, groups, m, upcoming, barStart, beatSec) {
   const lastPos = hits.length ? hits[hits.length - 1].pos : 0;
   const quiet = !segs.some(s => s.start > last.start);
   if (m.unit === 4 && feel !== 'bossa' && last.len === 4 && quiet && upcoming && !sameChord(upcoming, at(end))
-      && lastPos < end - 1 && Math.random() < 0.3) {
+      && lastPos < end - 1 && Math.random() < [0, 0.12, 0.3, 0.45][band.piano]) {
     hits.push({ pos: end - 1 + swing, chord: upcoming, len: 1.6, vel: 0.9 });
     compPushedIntoBar = true;
   }
+  if (hits.length) compLastChord = hits[hits.length - 1].chord;
 
   hits.forEach((h, k) => {
     // End each hit a little before the next one; the last one ends with the
@@ -2553,6 +2694,7 @@ const BOSSA_LOW = { // bass and kick together: R = root, 5 = fifth
 };
 
 function scheduleDrumsBar(groups, m, barStart, beatSec, bar) {
+  if (band.drums === 0) return;
   if (m.unit === 8) return scheduleEighthDrums(groups, m, barStart, beatSec, bar);
   groups.forEach((g, gi) => {
     const t = barStart + g.start * beatSec;
@@ -2560,10 +2702,12 @@ function scheduleDrumsBar(groups, m, barStart, beatSec, bar) {
     if (feel === 'bossa') {
       for (let i = 0; i < g.len * 2; i++) {
         const on = i % 2 === 0;
+        if (!on && band.drums === 1) continue;
         playDrum('chh', t + i * beatSec / 2, on ? 1.0 : 0.8, on ? 3 + (i / 2) % 2 : i % 3);
       }
       BOSSA_STICK[g.len][feelBarCount % 2].forEach(pos => playDrum('xstick', t + pos * beatSec, 1.0, Math.random() < 0.15 ? 2 : 1));
-      BOSSA_LOW[g.len].forEach(([pos]) => playDrum('kick', t + pos * beatSec, pos === 0 ? (top === 0 ? 1.0 : 0.8) : pos === 2 ? 0.75 : 0.45));
+      if (band.drums === 3) [0.5, 1.75, 2.25, 3.5].forEach(pos => { if (pos < g.len && Math.random() < 0.4) playSnare('g', t + pos * beatSec); });
+      BOSSA_LOW[g.len].forEach(([pos]) => (band.drums > 1 || pos % 2 === 0) && playDrum('kick', t + pos * beatSec, pos === 0 ? (top === 0 ? 1.0 : 0.8) : pos === 2 ? 0.75 : 0.45));
       return;
     }
     for (let b = 0; b < g.len; b++) {
@@ -2574,7 +2718,9 @@ function scheduleDrumsBar(groups, m, barStart, beatSec, bar) {
       else {
         playDrum(top === 0 && b === 0 ? 'rideHard' : 'ride', bt, 0.85);
         if (b === 0 && top === 0) playDrum('kick', bt, 1.0);
-        if (b === 1) { playDrum('rideSoft', bt + beatSec * feelSwing(), 2.0); playDrum('hat', bt, 1.0); }
+        if (b === 1 && band.drums > 1) playDrum('rideSoft', bt + beatSec * feelSwing(), 2.0);
+        if (b === 1) playDrum('hat', bt, 1.0);
+        if (band.drums === 3 && Math.random() < 0.5) playSnare(b === 0 ? 'g' : 'm', bt + beatSec * feelSwing());
       }
     }
   });
@@ -2586,6 +2732,8 @@ function scheduleEighthDrums(groups, m, barStart, beatSec, bar) {
   for (let i = 0; i < m.beats; i++) {
     const t = barStart + i * beatSec / 2;
     const gi = groups.findIndex(g => g.start === i / 2);
+    if (gi < 0 && band.drums === 1) continue;
+    if (gi < 0 && band.drums === 3 && Math.random() < 0.4) playSnare('g', t);
     if (bossa) playDrum('chh', t, gi >= 0 ? 1.0 : 0.8, gi >= 0 ? 3 : i % 3);
     else if (i === 0 && bar === 0) playDrum('rideHard', t, 0.8);
     else playDrum(gi >= 0 ? 'ride' : 'rideSoft', t, gi >= 0 ? 0.9 : 1.7);
@@ -2598,7 +2746,11 @@ function scheduleEighthDrums(groups, m, barStart, beatSec, bar) {
 }
 
 // ── Bass, a bar at a time ──
+const BOSSA_BASS_LESS = { 2: [[0, 'R']], 3: [[0, 'R']], 4: [[0, 'R'], [2, '5']] };
+
 function scheduleBassLine(segs, groups, m, upcoming, barStart, beatSec) {
+  if (band.bass === 0) return;
+  const less = band.bass === 1;
   const prev = bassLast === null ? BASS_CENTER : bassLast;
   const end = m.beats * 4 / m.unit;
   const next = upcoming || segs[0].chord;
@@ -2609,14 +2761,14 @@ function scheduleBassLine(segs, groups, m, upcoming, barStart, beatSec) {
   const play = (pos, midi) => { notes.push([pos, midi]); ref = midi; };
 
   if (m.unit === 8) {
-    const spots = [...new Set([...groups.map(g => g.start), ...segs.map(s => s.start)])].sort((a, b) => a - b);
+    const spots = [...new Set([...(less ? [0] : groups.map(g => g.start)), ...segs.map(s => s.start)])].sort((a, b) => a - b);
     spots.forEach((pos, k) => {
       const s = segAt(pos);
       if (pos === s.start) play(pos, bassPlace(bassRoot(s.chord), ref));
       else if (k === spots.length - 1 && Math.random() < 0.5) play(pos, bassApproach(bassPlace(bassRoot(next), ref), s.chord, ref, next));
       else play(pos, bassFifth(s.chord, ref));
     });
-  } else if (feel === 'swing') {
+  } else if (feel === 'swing' && !less) {
     // Walk: long stretches of one chord are cut at the groups, so 5/4, 6/4
     // and 7/4 walk in phrases of two, three or four.
     const pieces = [];
@@ -2642,7 +2794,7 @@ function scheduleBassLine(segs, groups, m, upcoming, barStart, beatSec) {
       from = target;
     });
   } else if (feel === 'bossa') {
-    const spots = groups.flatMap(g => BOSSA_LOW[g.len].map(([pos, role]) => [g.start + pos, role]))
+    const spots = groups.flatMap(g => (less ? BOSSA_BASS_LESS : BOSSA_LOW)[g.len].map(([pos, role]) => [g.start + pos, role]))
       // A chord that arrives off the pattern gets its own note, cleared of neighbours.
       .filter(([pos]) => !segs.some(s => s.start !== pos && Math.abs(s.start - pos) < 0.75));
     segs.forEach(s => { if (!spots.some(([pos]) => pos === s.start)) spots.push([s.start, 'R']); });
@@ -2651,9 +2803,9 @@ function scheduleBassLine(segs, groups, m, upcoming, barStart, beatSec) {
       const root = pos === s.start || (role === 'R' && s.start === 0);
       play(pos, root ? bassPlace(bassRoot(s.chord), ref) : bassFifth(s.chord, ref - 2));
     });
-  } else { // two, even8: half notes
+  } else { // two, even8 (and swing on Less): half notes; on Less, two and even8 play only roots
     const spots = [...new Set([...segs.map(s => s.start), ...groups.flatMap(g =>
-      g.len === 4 ? [g.start, g.start + 2] : g.len === 3 && Math.random() < 0.5 ? [g.start, g.start + 2] : [g.start])])]
+      less && feel !== 'swing' ? [g.start] : g.len === 4 ? [g.start, g.start + 2] : g.len === 3 && Math.random() < 0.5 ? [g.start, g.start + 2] : [g.start])])]
       .filter((pos, _, all) => segs.some(s => s.start === pos) || !segs.some(s => Math.abs(s.start - pos) < 1.5 && s.start > pos - 0.001 && s.start !== pos))
       .sort((a, b) => a - b);
     spots.forEach((pos, k) => {
@@ -2662,20 +2814,47 @@ function scheduleBassLine(segs, groups, m, upcoming, barStart, beatSec) {
       else if (Math.random() < 0.5) play(pos, bassFifth(s.chord, ref));
       else play(pos, bassApproach(bassPlace(bassRoot(coming), ref), s.chord, ref, coming));
     });
-    if (feel === 'even8' && end - spots[spots.length - 1] >= 2 && Math.random() < 0.3) {
+    if (feel === 'even8' && !less && end - spots[spots.length - 1] >= 2 && Math.random() < 0.3) {
       // An eighth-note lead-in to the next bar.
       play(end - 0.5, bassApproach(bassPlace(bassRoot(next), ref), segAt(end).chord, ref, next));
     }
   }
 
+  if (band.bass === 3) addBassNotes(notes, m, end, pos => segAt(pos).chord, next);
+
   bassLast = notes[notes.length - 1][1];
   const ctx = getCtx();
-  const longest = feel === 'bossa' ? 1.45 : 8;
-  notes.forEach(([pos, midi], i) => {
+  const longest = feel === 'bossa' ? (less ? 1.9 : 1.45) : 8;
+  notes.forEach(([pos, midi, vel], i) => {
     const len = Math.min(longest, (i + 1 < notes.length ? notes[i + 1][0] : end) - pos);
     const t = barStart + pos * beatSec - 0.004 + (Math.random() - 0.5) * 0.006; // a hair ahead, like a bassist pulling the time
-    playBassNote(ctx, midi, Math.max(ctx.currentTime, t), len * beatSec * 0.93, i === 0 ? 1.0 : 0.9);
+    playBassNote(ctx, midi, Math.max(ctx.currentTime, t), len * beatSec * 0.93, vel || (i === 0 ? 1.0 : 0.9));
   });
+}
+
+// The bass on More: skips (a light note on the "and", usually the same pitch
+// again) and, where there's a long note, an extra quarter leading to the next.
+function addBassNotes(notes, m, end, chordAt, next) {
+  const off = m.unit === 8 || FEELS[feel].straight ? 0.5 : feelSwing();
+  const chance = { swing: 0.4, two: 0.5, bossa: 0.4, even8: 0.5 }[feel];
+  const added = [];
+  let skipped = false;
+  notes.forEach(([pos, midi], i) => {
+    const to = i + 1 < notes.length ? notes[i + 1][0] : end;
+    const chord = chordAt(pos), nextChord = i + 1 < notes.length ? chordAt(to) : next;
+    const target = i + 1 < notes.length ? notes[i + 1][1] : bassPlace(bassRoot(next), midi);
+    let from = midi;
+    if (m.unit === 4 && feel !== 'bossa' && to - pos >= 1.9 && Math.random() < 0.65) {
+      from = bassApproach(target, chord, midi, nextChord);
+      added.push([to - 1, from, 0.85]);
+    }
+    if (to - pos < 0.9 || skipped || Math.random() > chance) { skipped = false; return; }
+    skipped = true;
+    const again = Math.random() < 0.6;
+    added.push([to - 1 + off, again ? from : bassApproach(target, chord, from, nextChord), again ? 0.6 : 0.7]);
+  });
+  notes.push(...added);
+  notes.sort((a, b) => a[0] - b[0]);
 }
 
 // One to four quarter notes from `from` that lead into `target`.
@@ -2731,6 +2910,7 @@ async function startLoop() {
   let beatInBar = 0;
   compPushedIntoBar = false;
   compLastFigure = null;
+  compLastChord = null;
   voiceLeadPrev = null;
   twoHandPrev = null;
   bassLast = null;
@@ -2810,7 +2990,7 @@ function saveProgression() {
   const entry = {
     id: Date.now(), // also doubles as the save date/time — see renderSaved()
     title: (titleInput.value || '').trim(),
-    meter, feel, bpm,
+    meter, feel, bpm, band: { ...band },
     bars: progression.map(({ chords, meter: own, dbl }) => ({
       chords: chords.map(c => (c.bad ? c : { ...c, quality: c.quality.name })),
       ...(own ? { meter: own } : {}),
@@ -2832,6 +3012,7 @@ function loadProgression(id) {
   if (!entry) return;
   setMeter(entry.meter || '4/4', false);
   if (entry.feel) setFeel(entry.feel);
+  if (entry.band) Object.entries(entry.band).forEach(([part, level]) => setActivity(part, level));
   if (entry.bpm) commitTempo(entry.bpm);
   const revive = c => (c.bad ? { ...c } : { ...c, quality: qualityByName(c.quality) });
   applyProgression(entry.bars
@@ -3239,6 +3420,12 @@ renderSaved(); // fills the saved list and the tune menu
     else if (feelParam) setFeel(feelParam);
 
     if (params.get('tensions') === 'off') toggleTensions();
+
+    // Instruments — format: piano=off, bass=less, drums=more
+    Object.keys(band).forEach(part => {
+        const level = ACTIVITY.findIndex(name => name.toLowerCase() === params.get(part));
+        if (level >= 0) setActivity(part, level);
+    });
 })();
 
 // ── AI Progression Generator ──────────────────────────────────────────────
