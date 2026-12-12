@@ -70,57 +70,11 @@
     color: var(--amber);
   }
 
-  .header-sub {
-    font-size: 0.65rem;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    color: var(--ink-muted);
-  }
 
-  /* CONTROLS BAR */
-  .controls-bar {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    margin-bottom: 24px;
-    flex-wrap: wrap;
-  }
 
-  .ctrl-label {
-    font-size: 0.65rem;
-    letter-spacing: 0.15em;
-    text-transform: uppercase;
-    font-weight: 700;
-    color: var(--amber);
-    white-space: nowrap;
-  }
 
-  .chord-count-btns {
-    display: flex;
-    gap: 4px;
-  }
 
-  .count-btn {
-    width: 32px;
-    height: 32px;
-    border: 1px solid var(--border);
-    background: var(--paper);
-    border-radius: 0;
-    font-family: var(--font-body);
-    font-size: 0.8rem;
-    color: var(--ink-muted);
-    cursor: pointer;
-    transition: all 0.12s;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-  }
 
-  .count-btn.active {
-    background: var(--ink);
-    color: var(--paper);
-    border-color: var(--ink);
-  }
 
   /* CHORD FILTER BUTTONS */
   .chord-filter-btn {
@@ -148,21 +102,56 @@
     border-color: var(--ink);
   }
 
-  .count-btn:hover:not(.active) {
-    border-color: var(--ink);
-    color: var(--ink);
+
+  /* Three bands, top to bottom: what to play (source), how it's played
+     (player), and the chart itself. */
+  .label {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    font-weight: 700;
+    color: var(--amber);
+    white-space: nowrap;
   }
 
-  /* TRANSPORT — play, tempo, click on the left; bar count and spelling on
-     the right. One quiet line so the chart below is what the eye lands on. */
+  /* SOURCE — every way to get a chart, on one line */
+  .source {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+  }
+  .source > .menu, .source > .gen-row, .source > .btn-photo { height: 34px; }
+  .source .gen-row { flex: 1; min-width: 0; display: flex; }
+  .source .gen-row .text-input-field { flex: 1; min-width: 0; border-right: none; }
+  .source-note {
+    margin-top: 8px;
+    font-size: 0.72rem;
+    color: var(--ink-muted);
+    font-style: italic;
+  }
+
+  /* PLAYER — one row when it fits; piano and click wrap under otherwise.
+     Drums and bass have no switch: they come with the feel. */
+  .player {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 24px;
+    margin: 12px 0;
+    padding: 12px 0;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+  }
+  .player-group #btnMetronome { margin-left: 12px; }
+  .player-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
   .transport {
     display: flex;
     align-items: center;
-    gap: 10px;
-    flex-wrap: wrap;
-    padding-bottom: 12px;
-    border-bottom: 1px solid var(--border);
-    margin-bottom: 22px;
+    gap: 12px;
   }
 
   .btn-play-stop {
@@ -233,18 +222,26 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
+    white-space: nowrap;
     transition: all 0.12s;
   }
   .sq-btn:hover { border-color: var(--ink); color: var(--ink); }
   .sq-btn.active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
 
-  .transport-spacer { flex: 1; }
-
-  .setup-group {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+  /* On/off switches carry a lamp, so a filled black button always means
+     "the one you picked" and never "this is on". */
+  .sq-btn.toggle { color: var(--ink-muted); }
+  .sq-btn.toggle::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1.5px solid var(--ink-faint);
   }
+  .sq-btn.toggle.active { background: transparent; color: var(--ink); border-color: var(--ink-muted); }
+  .sq-btn.toggle.active::before { background: var(--amber); border-color: var(--amber); }
+  .sq-btn:focus-visible, .btn-primary:focus-visible, .btn-play-stop:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+
   .bar-count {
     font-size: 0.78rem;
     color: var(--ink-light);
@@ -252,7 +249,7 @@
     text-align: center;
     white-space: nowrap;
   }
-  .seg { display: flex; margin-left: 6px; }
+  .seg { display: flex; }
   .seg .sq-btn + .sq-btn { border-left: none; }
 
   /* Shared style for typed-text inputs (AI prompt box, typed chord entry) —
@@ -277,35 +274,45 @@
     box-shadow: 0 0 0 3px rgba(196,83,28, 0.15);
   }
 
-  .lead-sheet-dropzone {
-    display: flex;
-    align-items: center;
+  .btn-photo { border: 1.5px solid var(--ink); color: var(--ink); padding: 0 12px; }
+  .btn-photo:hover { background: var(--ink); color: var(--paper); }
+
+  /* A lead sheet can be dropped anywhere on the page */
+  .drop-overlay {
+    display: none;
+    position: fixed;
+    inset: 6px;
+    z-index: 90;
+    padding-top: 80px;
     justify-content: center;
-    padding: 20px 16px;
-    margin-bottom: 16px;
-    border: 1.5px dashed var(--border);
-    border-radius: 0;
-    background: var(--paper);
-    cursor: pointer;
-    transition: border-color 0.15s, background 0.15s;
-    text-align: center;
+    border: 2px dashed var(--amber);
+    background: rgba(241, 234, 217, 0.92);
+    font-family: var(--font-display);
+    font-weight: 900;
+    font-size: 1.5rem;
+    text-transform: uppercase;
+    pointer-events: none;
   }
-  .lead-sheet-dropzone:hover {
-    border-color: var(--ink-muted);
-  }
-  .lead-sheet-dropzone.drag-active {
-    border-color: var(--amber);
-    background: var(--accent-light);
-  }
-  .lead-sheet-dropzone-text {
-    font-size: 0.72rem;
-    color: var(--ink-muted);
-    font-style: italic;
-  }
+  .drop-overlay.show { display: flex; }
 
   /* CHART — laid out like a lead sheet: four bars to a line, barlines
      between them, repeat signs around the whole form since it loops. */
-  .chart { margin-bottom: 22px; }
+  .chart-head {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 28px;
+    margin-bottom: 12px;
+  }
+  .chart-tools {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: auto;
+    flex-shrink: 0;
+  }
+  .chart-tools .seg { margin-left: 8px; }
+  .chart { margin-bottom: 14px; }
 
   .chart-line {
     display: grid;
@@ -421,35 +428,11 @@
   .bar:hover .insert-bar-zone { opacity: 0.45; }
   .insert-bar-zone:hover { opacity: 1; background: rgba(60,107,74, 0.22); }
 
-  /* GENERATE — below the chart: describe changes, get a new chart. */
-  .gen-row {
-    display: flex;
-    gap: 8px;
-    margin-bottom: 8px;
-  }
-  .gen-row .text-input-field { flex: 1; min-width: 0; }
-
-  /* Tune library: one dropdown above the chart; pick a tune, it loads. */
-  .tune-bar {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 6px 10px;
-    margin: -8px 0 18px;
-  }
-  .tunes-label {
-    font-size: 0.65rem;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    font-weight: 700;
-    color: var(--amber);
-  }
-  .tune-select {
+  .menu {
     appearance: none;
     -webkit-appearance: none;
-    min-width: 230px;
-    height: 32px;
     padding: 0 30px 0 10px;
+    text-overflow: ellipsis;
     border: 1.5px solid var(--ink);
     border-radius: 0;
     background: var(--paper) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23171512' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
@@ -458,11 +441,19 @@
     font-size: 0.85rem;
     cursor: pointer;
   }
-  .tune-select:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+  .menu:focus-visible { outline: 2px solid var(--amber); outline-offset: 1px; }
+  .tune-select { width: 210px; }
+  .feel-group { display: flex; align-items: center; gap: 8px; margin-left: 4px; }
+  .feel-group .menu { height: 32px; border-width: 1px; border-color: var(--border); }
+  .feel-group .menu:hover { border-color: var(--ink); }
   .tune-info {
-    font-size: 0.72rem;
+    min-width: 0;
+    font-size: 0.78rem;
     color: var(--ink-muted);
     font-style: italic;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .btn-primary {
     background: var(--amber);
@@ -481,46 +472,14 @@
   .btn-primary:hover { background: var(--ink); }
   .btn-primary:disabled { opacity: 0.6; cursor: wait; }
 
-  /* HINT */
-  .hint {
-    font-size: 0.62rem;
-    color: var(--ink-faint);
-    text-align: center;
-    margin-bottom: 24px;
-    letter-spacing: 0.08em;
-  }
-
-  /* SAVE BAR */
+  /* SAVE + SAVED */
   .save-bar {
     display: flex;
     align-items: center;
-    gap: 10px;
-    margin-bottom: 32px;
+    gap: 8px;
   }
-
-  .btn-save {
-    padding: 10px 20px;
-    background: transparent;
-    border: 1.5px solid var(--green);
-    border-radius: 0;
-    color: var(--green);
-    font-family: var(--font-body);
-    font-size: 0.72rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: all 0.12s;
-    white-space: nowrap;
-  }
-
-  .btn-save:hover {
-    background: var(--green-light);
-  }
-
-  .btn-save:active {
-    background: var(--green);
-    color: white;
-  }
+  .save-bar .text-input-field { flex: 1; max-width: 260px; min-width: 0; height: 34px; }
+  .sq-btn.btn-save { height: 34px; padding: 0 16px; border: 1.5px solid var(--ink); color: var(--ink); }
 
   .save-flash {
     font-size: 0.65rem;
@@ -534,39 +493,45 @@
     opacity: 1;
   }
 
-  /* SAVED LOG */
-  .saved-section {
+  .fold {
+    margin-top: 14px;
     border-top: 1px solid var(--border);
-    padding-top: 24px;
+    padding-top: 12px;
   }
-
-  .saved-header {
+  .fold > summary {
+    cursor: pointer;
+    list-style: none;
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    margin-bottom: 14px;
+    gap: 8px;
   }
-
-  .saved-title {
-    font-size: 0.65rem;
-    letter-spacing: 0.18em;
-    text-transform: uppercase;
-    font-weight: 700;
-    color: var(--amber);
+  .fold > summary::-webkit-details-marker { display: none; }
+  .fold > summary::after {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-right: 1.5px solid var(--ink-muted);
+    border-bottom: 1.5px solid var(--ink-muted);
+    transform: translateY(-2px) rotate(45deg);
   }
+  .fold[open] > summary::after { transform: translateY(1px) rotate(225deg); }
+  .fold-actions { display: flex; gap: 16px; margin-top: 12px; }
+  .credits > summary { font-size: 0.68rem; color: var(--ink-muted); }
+  .credits p { margin-top: 8px; font-size: 0.68rem; line-height: 1.5; color: var(--ink-muted); max-width: 65ch; }
+  .credits a { color: inherit; }
 
   .btn-clear-all {
-    font-size: 0.6rem;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    color: var(--ink-faint);
+    font-size: 0.72rem;
+    color: var(--ink-muted);
     background: none;
     border: none;
+    padding: 4px 0;
     cursor: pointer;
     font-family: var(--font-body);
+    text-decoration: underline;
+    text-underline-offset: 3px;
     transition: color 0.12s;
   }
-
   .btn-clear-all:hover { color: var(--amber); }
 
   .saved-empty {
@@ -577,26 +542,32 @@
     padding: 8px 0;
   }
 
-  .saved-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
   .saved-item {
-    background: var(--paper);
-    border: 1px solid var(--border);
-    border-radius: 0;
-    padding: 12px 14px;
     display: flex;
     align-items: center;
-    gap: 12px;
-    transition: border-color 0.12s;
+    gap: 10px;
+    border-bottom: 1px solid var(--border);
   }
-
-  .saved-item:hover {
-    border-color: var(--ink-muted);
+  .saved-item:last-child { border-bottom: none; }
+  .saved-load {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    padding: 9px 0;
+    border: none;
+    background: none;
+    color: var(--ink);
+    font-family: var(--font-body);
+    font-size: 0.85rem;
+    font-weight: 600;
+    text-align: left;
+    cursor: pointer;
   }
+  .saved-load:hover { color: var(--amber); }
+  .saved-load .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .saved-timestamp { font-size: 0.7rem; font-weight: 400; color: var(--ink-muted); white-space: nowrap; }
 
   .saved-chords {
     flex: 1;
@@ -618,69 +589,25 @@
   .saved-chord-pill .root { font-weight: 500; }
   .saved-chord-pill .quality { color: var(--ink-muted); font-size: 0.62rem; }
 
-  .saved-item-actions {
-    display: flex;
-    gap: 6px;
-    flex-shrink: 0;
-  }
-
-  .btn-load, .btn-delete {
-    padding: 4px 10px;
-    border-radius: 0;
-    font-family: var(--font-body);
-    font-size: 0.6rem;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    cursor: pointer;
-    transition: all 0.12s;
-  }
-
-  .btn-load {
-    background: transparent;
-    border: 1px solid var(--ink-muted);
-    color: var(--ink-muted);
-  }
-
-  .btn-load:hover {
-    background: var(--ink);
-    color: var(--paper);
-    border-color: var(--ink);
-  }
-
   .btn-delete {
-    background: transparent;
-    border: 1px solid var(--ink-faint);
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: none;
     color: var(--ink-faint);
+    font-size: 0.8rem;
+    cursor: pointer;
   }
-
-  .btn-delete:hover {
-    background: var(--accent-light);
-    border-color: var(--amber);
-    color: var(--amber);
-  }
-
-  .saved-timestamp {
-    font-size: 0.58rem;
-    color: var(--ink-faint);
-    white-space: nowrap;
-  }
-
-  .saved-item-title {
-    font-family: var(--font-body);
-    font-size: 0.92rem;
-    font-weight: 700;
-    color: var(--ink);
-    margin-bottom: 3px;
-  }
+  .btn-delete:hover { color: var(--amber); }
 
   /* ── CHORD PICKER MODAL ─────────────────────────────────────────── */
   .picker-overlay {
     display: none;
     position: fixed;
     inset: 0;
-    background: rgba(23,21,18,0.55);
+    background: rgba(23,21,18,0.25);
     z-index: 100;
-    align-items: flex-end;
+    align-items: flex-start; /* openPicker() sets the modal's top, next to the bar */
     justify-content: center;
   }
   .picker-overlay.open { display: flex; }
@@ -688,12 +615,11 @@
   .picker-modal {
     background: var(--paper);
     border: 1.5px solid var(--border);
-    border-bottom: none;
     border-radius: 0;
-    width: 100%;
-    max-width: 680px;
-    padding: 20px 20px 36px;
-    box-shadow: 0 -8px 40px rgba(23,21,18,0.2);
+    width: calc(100% - 24px);
+    max-width: 560px;
+    padding: 16px 20px 20px;
+    box-shadow: 0 8px 40px rgba(23,21,18,0.25);
     max-height: 88vh;
     overflow-y: auto;
   }
@@ -742,6 +668,9 @@
     color: var(--amber);
     margin: 14px 0 7px;
   }
+
+  /* Chord names keep their case: capitals would turn Cm into CM. */
+  .picker-section-label span { text-transform: none; letter-spacing: 0.04em; }
 
   .picker-actions {
     display: flex;
@@ -803,119 +732,149 @@
     /* ── Embed overrides ── */
     body { padding: 0; margin: 0; background: var(--paper); min-height: unset; }
     .app { padding: 0.75rem; max-width: 100%; border: none; box-shadow: none; }
-    .controls-bar { margin-bottom: 10px; gap: 6px; flex-wrap: wrap; }
     .chord-filter-btn { font-size: 0.72rem; padding: 4px 8px; }
+    .app { max-width: 900px; }
+
+    /* Floating panel (about 416px) and phones */
+    @media (max-width: 659px) {
+      .source { flex-wrap: wrap; }
+      .tune-select { flex: 1; width: auto; min-width: 0; }
+      .source .gen-row { order: 1; flex: 1 0 100%; }
+
+      /* The groups become direct children of .app, so the play row can stay
+         pinned while a long chart scrolls under it. */
+      .player { display: contents; }
+      .player-group { margin-top: 8px; }
+      .player .label { display: none; }
+      .player-group #btnMetronome { margin-left: auto; }
+      .feel-group { margin-left: auto; min-width: 0; }
+      .transport { gap: 10px; }
+      .transport {
+        position: sticky;
+        top: 0;
+        z-index: 5;
+        margin: 10px -0.75rem 0;
+        padding: 8px 0.75rem;
+        background: var(--paper);
+        border-top: 1px solid var(--border);
+      }
+      .chart-head { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border); }
+      .sq-btn { min-width: 32px; height: 32px; }
+    }
+    @media (max-width: 400px) {
+      .player-group .sq-btn { padding: 0 7px; font-size: 0.74rem; }
+      .player-group { gap: 6px; }
+    }
 
     </style>
 </head>
 <body>
 <div class="app">
 
-  <div class="transport">
-    <button class="btn-play-stop" id="btnPlayStop" onclick="togglePlay()" aria-label="Play or stop">▶</button>
-    <div class="tempo-group">
-      <input type="number" class="tempo-input" id="tempoInput" min="20" max="400" value="180" onchange="commitTempoFromInput(this)" aria-label="Tempo in bpm">
-      <span class="tempo-bpm-label">bpm</span>
-      <button class="sq-btn" onclick="stepTempo(-5)" title="−5 bpm" aria-label="Slower">−</button>
-      <button class="sq-btn" onclick="stepTempo(5)" title="+5 bpm" aria-label="Faster">+</button>
-    </div>
-    <button class="sq-btn" id="btnMetronome" onclick="toggleMetronome()" title="Metronome click">
-      <svg width="13" height="13" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true">
-        <path d="M9 2 L15 16 L3 16 Z" stroke-linejoin="round"/>
-        <line x1="9" y1="6" x2="12" y2="13" stroke-linecap="round"/>
-      </svg>
-      Click
-    </button>
-    <div class="seg" title="Feel">
-      <button class="sq-btn active" id="feel-swing" onclick="setFeel('swing')" title="Swing: walking bass, ride cymbal">Swing</button>
-      <button class="sq-btn" id="feel-two" onclick="setFeel('two')" title="Two-feel: bass on 1 and 3">Two</button>
-      <button class="sq-btn" id="feel-bossa" onclick="setFeel('bossa')" title="Bossa nova">Bossa</button>
-      <button class="sq-btn" id="feel-even8" onclick="setFeel('even8')" title="Straight eighths">Even 8ths</button>
-      <button class="sq-btn" id="feel-waltz" onclick="setFeel('waltz')" title="Jazz waltz in 3/4">Waltz</button>
-    </div>
-    <button class="sq-btn active" id="btnDrums" onclick="toggleDrums()" title="Drums">Drums</button>
-    <button class="sq-btn active" id="btnBass" onclick="toggleBass()" title="Upright bass">Bass</button>
-    <div class="seg" title="Piano style">
-      <button class="sq-btn" id="style-hold" onclick="setCompStyle('hold')" title="Hold each chord">Hold</button>
-      <button class="sq-btn active" id="style-swing" onclick="setCompStyle('swing')" title="Comping rhythms">Comp</button>
-      <button class="sq-btn" id="style-quartal" onclick="setCompStyle('quartal')" title="Stacked fourths that move through each chord's mode">Quartal</button>
-    </div>
-    <div class="seg" title="Keyboard sound">
-      <button class="sq-btn active" id="keys-piano" onclick="setKeysSound('piano')" title="Acoustic grand piano">Piano</button>
-      <button class="sq-btn" id="keys-wurli" onclick="setKeysSound('wurli')" title="Wurlitzer electric piano">Wurli</button>
-    </div>
-    <span class="transport-spacer"></span>
-    <div class="setup-group">
-      <button class="sq-btn" onclick="stepBars(-1)" title="Remove the last bar" aria-label="Fewer bars">−</button>
-      <span class="bar-count"><span id="barCount">8</span> bars</span>
-      <button class="sq-btn" onclick="stepBars(1)" title="Add a bar at the end" aria-label="More bars">+</button>
-      <div class="seg">
-        <button class="sq-btn active" id="spellFlatBtn" onclick="setNoteSpelling('flat')" title="Spell with flats"><span class="mus">♭</span></button>
-        <button class="sq-btn" id="spellSharpBtn" onclick="setNoteSpelling('sharp')" title="Spell with sharps"><span class="mus">♯</span></button>
-      </div>
-    </div>
-  </div>
-
-  <div class="tune-bar">
-    <label class="tunes-label" for="tuneSelect">Tune</label>
-    <select id="tuneSelect" class="tune-select" onchange="if (this.value) loadTune(this.value); else clearTuneSelection();">
+  <!-- What to play -->
+  <div class="source">
+    <select id="tuneSelect" class="menu tune-select" aria-label="Tune" onchange="pickFromMenu(this.value)">
       <option value="">Choose a tune…</option>
     </select>
-    <span class="tune-info" id="tuneInfo"></span>
-  </div>
-
-  <div class="chart" id="chordGrid"></div>
-
-  <div class="gen-row">
-    <input type="text" id="aiProgressionPrompt" class="text-input-field" placeholder="ii–Vs falling in whole steps" onkeydown="if(event.key==='Enter') generateProgressionFromPrompt();">
-    <button class="btn-primary" id="aiProgressionBtn" onclick="generateProgressionFromPrompt()">Generate</button>
-  </div>
-  <div id="aiProgressionStatus" style="display:none; font-size: 0.72rem; color: var(--ink-muted); font-style: italic; margin-bottom: 16px;"></div>
-
-  <label id="leadSheetDropzone" for="leadSheetFileInput" class="lead-sheet-dropzone" style="margin-top: 12px;"
-         ondragover="handleLeadSheetDragOver(event)" ondragleave="handleLeadSheetDragLeave(event)" ondrop="handleLeadSheetDrop(event)">
-    <span class="lead-sheet-dropzone-text">Or drop a photo or PDF of a lead sheet here, or click to choose one</span>
+    <div class="gen-row">
+      <input type="text" id="aiProgressionPrompt" class="text-input-field" aria-label="Describe the changes you want" placeholder="ii–Vs falling in whole steps" onkeydown="if(event.key==='Enter') generateProgressionFromPrompt();">
+      <button class="btn-primary" id="aiProgressionBtn" onclick="generateProgressionFromPrompt()">Generate</button>
+    </div>
+    <button class="sq-btn btn-photo" onclick="document.getElementById('leadSheetFileInput').click()" title="Read the changes off a lead sheet. You can also drop the file anywhere on this page.">Photo or PDF</button>
     <input type="file" id="leadSheetFileInput" accept="image/*,application/pdf,.pdf" style="display:none;" onchange="handleLeadSheetUpload(this.files[0])">
-  </label>
-  <div id="leadSheetStatus" style="display:none; font-size: 0.72rem; color: var(--ink-muted); font-style: italic; margin-bottom: 16px;"></div>
-  <div id="leadSheetReview" style="display:none; margin-bottom: 16px; padding: 12px 14px; background: var(--paper); border: 1px solid var(--border);">
-    <div style="font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--amber); font-weight: 700; margin-bottom: 8px;">Read from photo: check it before using</div>
+  </div>
+  <div id="aiProgressionStatus" class="source-note" role="status" style="display:none;"></div>
+  <div id="leadSheetStatus" class="source-note" role="status" style="display:none;"></div>
+  <div id="leadSheetReview" style="display:none; margin-top: 10px; padding: 12px 14px; background: var(--paper); border: 1px solid var(--border);">
+    <div style="font-size: 0.62rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--amber); font-weight: 700; margin-bottom: 8px;">Read from your lead sheet: check it before using</div>
     <div id="leadSheetChordsPreview" class="saved-chords" style="margin-bottom: 8px;"></div>
     <div id="leadSheetNotes" style="display:none; font-size: 0.68rem; color: var(--amber); font-style: italic; margin-bottom: 10px;"></div>
-    <div style="display:flex; gap:8px;">
-      <button class="btn-primary" onclick="applyLeadSheetResult()">Use these changes</button>
+    <div style="display:flex; gap:14px;">
+      <button class="btn-primary" style="height:32px;" onclick="applyLeadSheetResult()">Use these changes</button>
       <button class="btn-clear-all" onclick="discardLeadSheetResult()">Discard</button>
     </div>
   </div>
 
+  <!-- How it's played -->
+  <div class="player">
+    <div class="transport">
+      <button class="btn-play-stop" id="btnPlayStop" onclick="togglePlay()" aria-label="Play or stop">▶︎</button>
+      <div class="tempo-group">
+        <input type="number" class="tempo-input" id="tempoInput" min="20" max="400" value="180" onchange="commitTempoFromInput(this)" aria-label="Tempo in bpm">
+        <span class="tempo-bpm-label">bpm</span>
+        <button class="sq-btn" onclick="stepTempo(-5)" title="−5 bpm" aria-label="Slower">−</button>
+        <button class="sq-btn" onclick="stepTempo(5)" title="+5 bpm" aria-label="Faster">+</button>
+      </div>
+      <label class="feel-group"><span class="label">Feel</span>
+        <select id="feelSelect" class="menu" onchange="setFeel(this.value)">
+          <option value="swing">Swing</option>
+          <option value="two">Two-feel</option>
+          <option value="bossa">Bossa nova</option>
+          <option value="even8">Even 8ths</option>
+          <option value="waltz">Jazz waltz</option>
+        </select>
+      </label>
+    </div>
+    <div class="player-group">
+      <span class="label">Piano</span>
+      <div class="seg">
+        <button class="sq-btn" id="style-hold" onclick="setCompStyle('hold')" title="Hold each chord">Hold</button>
+        <button class="sq-btn active" id="style-swing" onclick="setCompStyle('swing')" title="Comping rhythms">Comp</button>
+        <button class="sq-btn" id="style-quartal" onclick="setCompStyle('quartal')" title="Stacked fourths that move through each chord's mode">Quartal</button>
+      </div>
+      <div class="seg">
+        <button class="sq-btn active" id="keys-piano" onclick="setKeysSound('piano')" title="Acoustic grand piano">Grand</button>
+        <button class="sq-btn" id="keys-wurli" onclick="setKeysSound('wurli')" title="Wurlitzer electric piano">Wurli</button>
+      </div>
+      <button class="sq-btn toggle" id="btnMetronome" onclick="toggleMetronome()" title="Metronome click on or off">Click</button>
+    </div>
+  </div>
 
-  <div class="controls-bar" style="margin-top: 16px;">
-    <input type="text" id="saveTitleInput" class="text-input-field" placeholder="Title (optional) — e.g. Giant Steps" style="flex:1; max-width:280px;" onkeydown="if(event.key==='Enter') saveProgression();">
-    <button class="btn-save" onclick="saveProgression()">Save Progression</button>
+  <!-- The chart -->
+  <div class="chart-head">
+    <span class="tune-info" id="tuneInfo"></span>
+    <div class="chart-tools">
+      <button class="sq-btn" onclick="stepBars(-1)" title="Remove the last bar" aria-label="Fewer bars">−</button>
+      <span class="bar-count"><span id="barCount">8</span> bars</span>
+      <button class="sq-btn" onclick="stepBars(1)" title="Add a bar at the end" aria-label="More bars">+</button>
+      <div class="seg">
+        <button class="sq-btn active" id="spellFlatBtn" onclick="setNoteSpelling('flat')" title="Spell with flats" aria-label="Spell with flats"><span class="mus">♭</span></button>
+        <button class="sq-btn" id="spellSharpBtn" onclick="setNoteSpelling('sharp')" title="Spell with sharps" aria-label="Spell with sharps"><span class="mus">♯</span></button>
+      </div>
+    </div>
+  </div>
+  <div class="chart" id="chordGrid"></div>
+
+  <div class="save-bar">
+    <input type="text" id="saveTitleInput" class="text-input-field" aria-label="Title" placeholder="Title (optional)" onkeydown="if(event.key==='Enter') saveProgression();">
+    <button class="sq-btn btn-save" onclick="saveProgression()">Save</button>
     <span class="save-flash" id="saveFlash">Saved</span>
   </div>
 
-  <div class="saved-section">
-    <div class="saved-header">
-      <span class="saved-title">Saved Progressions</span>
-      <div style="display:flex; gap:14px; align-items:center;">
-        <button class="btn-clear-all" onclick="exportSavedProgressions()">Export</button>
-        <button class="btn-clear-all" onclick="document.getElementById('importSavedInput').click()">Import</button>
-        <button class="btn-clear-all" onclick="clearAll()">Clear All</button>
-      </div>
-      <input type="file" id="importSavedInput" accept="application/json" style="display:none;" onchange="importSavedProgressions(event)">
-    </div>
+  <details class="fold" id="savedFold">
+    <summary><span class="label">Saved</span><span class="saved-timestamp" id="savedCount"></span></summary>
     <div id="savedList"></div>
-  </div>
+    <div class="fold-actions">
+      <button class="btn-clear-all" onclick="exportSavedProgressions()">Export</button>
+      <button class="btn-clear-all" onclick="document.getElementById('importSavedInput').click()">Import</button>
+      <button class="btn-clear-all" onclick="clearAll()">Delete all</button>
+    </div>
+    <input type="file" id="importSavedInput" accept="application/json" style="display:none;" onchange="importSavedProgressions(event)">
+  </details>
 
-  <div style="margin-top: 24px; padding-top: 10px; border-top: 1px solid var(--border); font-size: 0.68rem; color: var(--ink-muted); text-align: center;">
-    Electric piano: Wurlitzer EP200 samples by <a href="http://www.sullivang.net/" target="_blank" rel="noopener" style="color: inherit;">Greg Sullivan</a>, licensed <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener" style="color: inherit;">CC BY 3.0</a>.
-    Upright bass: Meatbass by <a href="https://github.com/sfzinstruments/karoryfer.meatbass" target="_blank" rel="noopener" style="color: inherit;">Karoryfer Samples</a>, licensed <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener" style="color: inherit;">CC0</a>.
-    Acoustic piano: Splendid Grand Piano, Steinway samples released into the public domain by Akai (<a href="https://github.com/sfzinstruments/SplendidGrandPiano" target="_blank" rel="noopener" style="color: inherit;">source</a>).
-    Drums: Virtuosity Drums by <a href="https://github.com/sfzinstruments/virtuosity_drums" target="_blank" rel="noopener" style="color: inherit;">Versilian Studios and Karoryfer Samples</a>, played by Austin McMahon, licensed <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener" style="color: inherit;">CC0</a>.
-  </div>
+  <details class="fold credits">
+    <summary>Sound credits</summary>
+    <p>
+    Electric piano: Wurlitzer EP200 samples by <a href="http://www.sullivang.net/" target="_blank" rel="noopener">Greg Sullivan</a>, licensed <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>.
+    Upright bass: Meatbass by <a href="https://github.com/sfzinstruments/karoryfer.meatbass" target="_blank" rel="noopener">Karoryfer Samples</a>, licensed <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>.
+    Acoustic piano: Splendid Grand Piano, Steinway samples released into the public domain by Akai (<a href="https://github.com/sfzinstruments/SplendidGrandPiano" target="_blank" rel="noopener">source</a>).
+    Drums: Virtuosity Drums by <a href="https://github.com/sfzinstruments/virtuosity_drums" target="_blank" rel="noopener">Versilian Studios and Karoryfer Samples</a>, played by Austin McMahon, licensed <a href="https://creativecommons.org/publicdomain/zero/1.0/" target="_blank" rel="noopener">CC0</a>.
+    </p>
+  </details>
 
 </div>
+
+<div class="drop-overlay" id="dropOverlay">Drop to read the changes</div>
 
 <!-- Chord Picker Modal -->
 <div class="picker-overlay" id="chordPicker" onclick="handleOverlayClick(event)">
@@ -2103,6 +2062,20 @@ function openPicker(index) {
   pickerRefreshLabels();
   updatePickerPreview();
   document.getElementById('chordPicker').classList.add('open');
+  placePicker();
+}
+
+// Open right under the clicked bar (or above it when there's no room below).
+// In the app's full page the frame is as tall as the whole chart, so a sheet
+// pinned to the bottom could land off screen.
+function placePicker() {
+  const bar = document.querySelectorAll('.bar')[pickerIndex].getBoundingClientRect();
+  const modal = document.querySelector('.picker-modal');
+  const h = modal.offsetHeight, gap = 8;
+  let top = bar.bottom + gap;
+  if (top + h > window.innerHeight - gap) top = bar.top - gap - h;
+  if (top < gap) top = Math.max(gap, window.innerHeight - h - gap);
+  modal.style.marginTop = top + 'px';
 }
 
 function closePicker() {
@@ -2306,7 +2279,6 @@ const DRUM_SAMPLES = {
   ],
 };
 
-let drumsEnabled = true;
 let drumSources = []; // queued drum hits, so Stop can cancel ones not yet heard
 // Level of each sound in the mix (samples are normalized per instrument,
 // keeping the natural loudness difference between soft and hard ride hits).
@@ -2449,7 +2421,6 @@ function scheduleDrums(beatInBar, t, beatSec, bar) {
 // between low E and D3, drifting back toward the middle of that range.
 const BASS_LOW = 28, BASS_HIGH = 50, BASS_CENTER = 38;
 const BASS_LEVEL = 0.9;
-let bassEnabled = true;
 let bassSources = [];
 let bassLast = null;
 
@@ -2562,11 +2533,6 @@ function playBassNote(ctx, midi, startAt, durSec, velocity) {
   playBassVoice(ctx, midi, startAt, startAt + durSec + 0.02, tone);
 }
 
-function toggleBass() {
-  bassEnabled = !bassEnabled;
-  document.getElementById('btnBass').classList.toggle('active', bassEnabled);
-}
-
 // ── Feels ────────────────────────────────────────────────────────────────
 // One selector sets drums, bass and piano together.
 //   swing  walking bass, ride and hi-hat, comping on swung eighths
@@ -2592,7 +2558,7 @@ function feelSwing() { return FEELS[feel].straight ? 0.5 : swingRatio(bpm); }
 function setFeel(name) {
   if (!FEELS[name]) return;
   feel = name;
-  Object.keys(FEELS).forEach(k => document.getElementById('feel-' + k).classList.toggle('active', k === name));
+  document.getElementById('feelSelect').value = name;
 }
 
 // Piano hit in the current style: two-hand voicing, or a quartal stack.
@@ -2744,11 +2710,6 @@ function scheduleBassFeelBar(chord, upcoming, barStart, beatSec, barBeats) {
   });
 }
 
-function toggleDrums() {
-  drumsEnabled = !drumsEnabled;
-  document.getElementById('btnDrums').classList.toggle('active', drumsEnabled);
-}
-
 function togglePlay() {
   isPlaying ? stopLoop() : startLoop();
 }
@@ -2834,13 +2795,11 @@ async function startLoop() {
     // Metronome always ticks a normal 4-beat bar regardless of a split —
     // only the chord sound changes mid-bar, the pulse doesn't.
     if (metronomeEnabled) playMetronomeClick(beatInBar === 0, t);
-    if (drumsEnabled) {
-      if (feel === 'waltz') scheduleWaltzDrums(beatInBar, t, beatSec, bar);
-      else if (feel === 'bossa') { if (beatInBar === 0) scheduleBossaDrumsBar(t, beatSec, bar); }
-      else if (feel === 'even8') scheduleEven8Drums(beatInBar, t, beatSec, bar);
-      else scheduleDrums(beatInBar, t, beatSec, bar);
-    }
-    if (bassEnabled && beatInBar === 0) {
+    if (feel === 'waltz') scheduleWaltzDrums(beatInBar, t, beatSec, bar);
+    else if (feel === 'bossa') { if (beatInBar === 0) scheduleBossaDrumsBar(t, beatSec, bar); }
+    else if (feel === 'even8') scheduleEven8Drums(beatInBar, t, beatSec, bar);
+    else scheduleDrums(beatInBar, t, beatSec, bar);
+    if (beatInBar === 0) {
       if (feel === 'swing') scheduleBassBar(chord, upcoming, t, beatSec);
       else scheduleBassFeelBar(chord, upcoming, t, beatSec, barBeats);
     }
@@ -2876,7 +2835,7 @@ function stopLoop() {
   bassSources = [];
   currentBeat = -1;
   const btn = document.getElementById('btnPlayStop');
-  btn.textContent = '▶';
+  btn.textContent = '▶\uFE0E'; // the selector keeps iOS from drawing an emoji
   btn.classList.remove('playing');
   renderGrid();
 }
@@ -2900,7 +2859,7 @@ function saveProgression() {
   savedProgressions.unshift(entry);
   localStorage.setItem('chordLooper_saved', JSON.stringify(savedProgressions));
   renderSaved();
-  titleInput.value = '';
+  document.getElementById('tuneSelect').value = 'saved:' + entry.id;
 
   const flash = document.getElementById('saveFlash');
   flash.classList.add('show');
@@ -2929,6 +2888,8 @@ function loadProgression(id) {
   });
   const barCount = document.getElementById('barCount');
   if (barCount) barCount.textContent = chordCount;
+  document.getElementById('tuneSelect').value = 'saved:' + id;
+  document.getElementById('saveTitleInput').value = entry.title || '';
   renderGrid();
 }
 
@@ -2981,39 +2942,25 @@ function importSavedProgressions(event) {
 
 function renderSaved() {
   const container = document.getElementById('savedList');
-  if (!container) return; // saved-progressions UI isn't in the DOM (yet)
+  document.getElementById('savedCount').textContent = savedProgressions.length || '';
+  renderTunes();
   if (savedProgressions.length === 0) {
     container.innerHTML = '<p class="saved-empty">Nothing saved yet.</p>';
     return;
   }
   container.innerHTML = '';
-  const list = document.createElement('div');
-  list.className = 'saved-list';
   savedProgressions.forEach(entry => {
     const item = document.createElement('div');
     item.className = 'saved-item';
-    // id doubles as the save date/time (Date.now()) — no separate
-    // timestamp field needed, and this works for entries saved before
-    // titles existed too.
-    const d = new Date(entry.id);
-    const dateStr = d.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
-    const timeStr = d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
-    const titleEl = document.createElement('div');
-    titleEl.className = 'saved-item-title';
-    titleEl.textContent = entry.title || 'Untitled';
+    // id doubles as the save date (Date.now()), so this also works for
+    // entries saved before titles existed.
+    const date = new Date(entry.id).toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' });
     item.innerHTML = `
-      <div style="flex:1">
-        <div class="saved-timestamp">${dateStr} · ${timeStr}</div>
-      </div>
-      <div class="saved-item-actions">
-        <button class="btn-load" onclick="loadProgression(${entry.id})">Load</button>
-        <button class="btn-delete" onclick="deleteProgression(${entry.id})">✕</button>
-      </div>
-    `;
-    item.querySelector('div').prepend(titleEl);
-    list.appendChild(item);
+      <button class="saved-load" onclick="loadProgression(${Number(entry.id)})"><span class="name"></span><span class="saved-timestamp">${date}</span></button>
+      <button class="btn-delete" onclick="deleteProgression(${Number(entry.id)})" aria-label="Delete">✕</button>`;
+    item.querySelector('.name').textContent = entry.title || 'Untitled';
+    container.appendChild(item);
   });
-  container.appendChild(list);
 }
 
 function handleOverlayClick(e) {
@@ -3024,7 +2971,6 @@ function handleOverlayClick(e) {
 decodeAllSamples();
 progression = Array.from({ length: chordCount }, randomChord);
 renderGrid();
-renderSaved();
 document.getElementById('barCount').textContent = chordCount;
 
 // Generate is best for practicing an idea, not recalling a tune note-for-
@@ -3237,31 +3183,50 @@ function loadTune(id) {
   setFeel(tune.feel || 'swing');
   document.getElementById('saveTitleInput').value = tune.title;
   document.getElementById('tuneSelect').value = id;
-  document.getElementById('tuneInfo').textContent =
-    `${tune.key} · ${tune.form}` + (/bar/.test(tune.form) ? '' : ` · ${chordCount} bars`);
+  // The bar count sits right beside this, so leave it out of the form.
+  const form = tune.form.replace(/ ?\(?\b\d+ bars\)?/, '');
+  document.getElementById('tuneInfo').innerHTML =
+    musicGlyphs([tune.key.replace(/^([A-G])b/, '$1♭'), form].filter(Boolean).join(' · '));
   return true;
 }
 
 // Anything else that replaces the chart (Generate, a saved progression)
-// resets the dropdown so it never names a tune that isn't loaded.
+// resets the dropdown and title so they never name a tune that isn't loaded.
 function clearTuneSelection() {
   const select = document.getElementById('tuneSelect');
   if (select) select.value = '';
   const info = document.getElementById('tuneInfo');
   if (info) info.textContent = '';
+  document.getElementById('saveTitleInput').value = '';
+}
+
+// The menu holds the library and the player's own saved progressions.
+function pickFromMenu(value) {
+  if (value.startsWith('saved:')) loadProgression(Number(value.slice(6)));
+  else if (value) loadTune(value);
+  else clearTuneSelection();
 }
 
 function renderTunes() {
   const select = document.getElementById('tuneSelect');
   if (!select) return;
-  [...TUNE_LIBRARY].sort((a, b) => a.title.localeCompare(b.title)).forEach(tune => {
-    const opt = document.createElement('option');
-    opt.value = tune.id;
-    opt.textContent = tune.title;
-    select.appendChild(opt);
-  });
+  const current = select.value;
+  select.length = 1; // keep "Choose a tune…"
+  select.querySelectorAll('optgroup').forEach(g => g.remove());
+  const addGroup = (label, options) => {
+    if (!options.length) return;
+    const group = document.createElement('optgroup');
+    group.label = label;
+    options.forEach(([value, text]) => group.appendChild(new Option(text, value)));
+    select.appendChild(group);
+  };
+  addGroup('Saved', savedProgressions.map(e => ['saved:' + e.id, e.title || 'Untitled']));
+  addGroup('Standards', [...TUNE_LIBRARY].sort((a, b) => a.title.localeCompare(b.title)).map(t => [t.id, t.title]));
+  select.value = current;
+  if (select.selectedIndex < 0) select.value = ''; // the saved one was just deleted
 }
-renderTunes();
+
+renderSaved(); // fills the saved list and the tune menu
 
 // ── URL Parameter Loader ──────────────────────────────────────────────────
 (function applyUrlParams() {
@@ -3332,6 +3297,8 @@ async function generateProgressionFromPrompt() {
         const parsed = parseChordListString(data.result.chords);
         if (!parsed.length) throw new Error('Could not parse a progression from the response.');
         applyProgression(parsed);
+        document.getElementById('tuneInfo').textContent = promptText;
+        document.getElementById('saveTitleInput').value = promptText.slice(0, 60);
 
         if (data.result.bpm) {
             bpm = data.result.bpm;
@@ -3389,21 +3356,21 @@ function resizeImageForUpload(file, maxDim = 2400, quality = 0.92) {
     });
 }
 
-function handleLeadSheetDragOver(e) {
+// A lead sheet can be dropped anywhere on the page.
+const dropOverlay = document.getElementById('dropOverlay');
+const dragHasFile = e => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+window.addEventListener('dragover', e => {
+    if (!dragHasFile(e)) return;
     e.preventDefault(); // required for the drop event to fire at all
-    document.getElementById('leadSheetDropzone').classList.add('drag-active');
-}
-
-function handleLeadSheetDragLeave(e) {
-    document.getElementById('leadSheetDropzone').classList.remove('drag-active');
-}
-
-function handleLeadSheetDrop(e) {
+    dropOverlay.classList.add('show');
+});
+window.addEventListener('dragleave', e => { if (!e.relatedTarget) dropOverlay.classList.remove('show'); });
+window.addEventListener('drop', e => {
+    dropOverlay.classList.remove('show');
+    if (!dragHasFile(e)) return;
     e.preventDefault();
-    document.getElementById('leadSheetDropzone').classList.remove('drag-active');
-    const file = e.dataTransfer.files && e.dataTransfer.files[0];
-    if (file) handleLeadSheetUpload(file);
-}
+    if (e.dataTransfer.files[0]) handleLeadSheetUpload(e.dataTransfer.files[0]);
+});
 
 // Must match the worker's own CHUNK_SIZE — only used here to show progress
 // ("Reading measures 5-8…"), the worker enforces the actual chunking.
@@ -3632,14 +3599,14 @@ function discardLeadSheetResult() {
 
 (function () {
   if (window.parent === window) return;
+  // Measure the content, not the document: the document is never shorter than
+  // the frame, so a short chart after a long one used to leave a gap.
+  const app = document.querySelector('.app');
   function reportHeight() {
-    window.parent.postMessage({ type: 'practiceLabToolHeight', height: document.documentElement.scrollHeight }, '*');
+    window.parent.postMessage({ type: 'practiceLabToolHeight', height: Math.ceil(app.getBoundingClientRect().height) }, '*');
   }
   window.addEventListener('load', reportHeight);
-  window.addEventListener('resize', reportHeight);
-  document.addEventListener('click', () => setTimeout(reportHeight, 60));
-  setTimeout(reportHeight, 150);
-  setTimeout(reportHeight, 600);
+  new ResizeObserver(reportHeight).observe(app);
 })();
 
 
