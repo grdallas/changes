@@ -242,6 +242,8 @@
     text-align: center;
     white-space: nowrap;
   }
+  .bar-steps { display: none; }
+  .editing .bar-steps { display: inline-flex; }
   .seg { display: flex; }
   .seg .sq-btn + .sq-btn { border-left: none; }
 
@@ -362,9 +364,29 @@
   }
   .repeat-start .tsig { left: 19px; }
 
-  /* Beats: each one lights up under the mouse and opens when clicked. The
-     chords sit on top, starting at the beat they fall on. */
+  /* With Edit or Loop on, the whole bar is one button, under the chords. */
+  .bar-hit {
+    position: absolute;
+    inset: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    cursor: pointer;
+  }
+  @media (hover: hover) {
+    .bar-hit:hover { background: rgba(196, 83, 28, 0.16); box-shadow: inset 0 -3px 0 var(--amber); }
+  }
+  .bar-hit:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
+
+  /* A loop: its bars are marked along the top and the rest of the chart fades. */
+  .chart.looping .bar:not(.in-loop) > * { opacity: 0.35; }
+  .chart.looping .bar:not(.in-loop) > .bar-hit { opacity: 1; }
+  .bar.in-loop { box-shadow: inset 0 3px 0 var(--amber); }
+  .bar.in-loop.active { box-shadow: inset 0 3px 0 var(--amber), inset 0 -3px 0 var(--amber); }
+
+  /* The chords, each starting at the beat it falls on. */
   .beats {
+    pointer-events: none;
     position: relative;
     flex: 1;
     min-width: 0;
@@ -375,15 +397,6 @@
   .new-meter .beats { margin-left: 24px; }
   .repeat-start.new-meter .beats { margin-left: 34px; }
   .repeat-end .beats { margin-right: 18px; }
-  .beat {
-    flex: 1;
-    min-width: 0;
-    border: none;
-    background: none;
-    cursor: text;
-  }
-  .beat:hover { background: rgba(196, 83, 28, 0.16); box-shadow: inset 0 -3px 0 var(--amber); }
-  .beat:focus-visible { outline: 2px solid var(--amber); outline-offset: -2px; }
   .chord-at {
     position: absolute;
     top: 8px;
@@ -681,6 +694,9 @@
         background: var(--paper);
       }
       .player .label { display: none; }
+      .chart-head { flex-wrap: wrap; gap: 8px 12px; }
+      .tune-info { order: 1; flex: 1 0 100%; }
+      .tune-info:empty { display: none; }
       .player .toggle { padding: 0 8px; }
       .sq-btn { min-width: 32px; height: 32px; }
     }
@@ -770,14 +786,17 @@
   <!-- The chart -->
   <div class="chart-head">
     <span class="tune-info" id="tuneInfo"></span>
+    <span class="tune-info" id="loopInfo" role="status" hidden></span>
     <div class="chart-tools">
-      <button class="sq-btn" onclick="stepBars(-1)" title="Remove the last bar" aria-label="Fewer bars">−</button>
+      <button class="sq-btn bar-steps" onclick="stepBars(-1)" title="Remove the last bar" aria-label="Fewer bars">−</button>
       <span class="bar-count"><span id="barCount">8</span> bars</span>
-      <button class="sq-btn" onclick="stepBars(1)" title="Add a bar at the end" aria-label="More bars">+</button>
+      <button class="sq-btn bar-steps" onclick="stepBars(1)" title="Add a bar at the end" aria-label="More bars">+</button>
       <div class="seg">
         <button class="sq-btn active" id="spellFlatBtn" onclick="setNoteSpelling('flat')" title="Spell with flats" aria-label="Spell with flats"><span class="mus">♭</span></button>
         <button class="sq-btn" id="spellSharpBtn" onclick="setNoteSpelling('sharp')" title="Spell with sharps" aria-label="Spell with sharps"><span class="mus">♯</span></button>
       </div>
+      <button class="sq-btn toggle" id="btnEdit" aria-pressed="false" onclick="setEditMode(!editMode)" title="Click a bar to change its chords">Edit</button>
+      <button class="sq-btn toggle" id="btnLoop" aria-pressed="false" onclick="setLoopMode(!loopMode)" title="Repeat just the bars you pick">Loop</button>
     </div>
   </div>
   <div class="chart" id="chordGrid"></div>
@@ -1838,6 +1857,8 @@ function chordLabelHTML(chord) {
 
 function renderGrid() {
   const chart = document.getElementById('chordGrid');
+  if (loop && loop[0] >= progression.length) clearLoop(); // the bars it covered are gone
+  else if (loop) loop[1] = Math.min(loop[1], progression.length - 1);
   chart.innerHTML = '';
   document.getElementById('barCount').textContent = progression.length;
   const showsMeter = progression.some(bar => barMeterName(bar) !== '4/4');
@@ -1853,6 +1874,7 @@ function renderGrid() {
     // Written where it changes, like on paper; on bar 1 only if it isn't plain 4/4.
     const newMeter = i === 0 ? showsMeter : name !== barMeterName(progression[i - 1]);
     const el = document.createElement('div');
+    el.dataset.bar = i;
     el.className = 'bar' + (i === 0 ? ' repeat-start' : '') + (i === progression.length - 1 ? ' repeat-end' : '')
       + (newMeter ? ' new-meter' : '') + (bar.dbl ? ' dbl' : '') + (i === editing ? ' open' : '');
     el.innerHTML = `<span class="bar-number">${i + 1}</span>`
@@ -1876,23 +1898,29 @@ function renderGrid() {
   });
   fitChords();
   showPlayingBar();
+  showLoop();
 }
 
-// A bar at rest: one hover target per beat, with the chords laid over them.
+// A bar at rest: its chords, over one button when Edit or Loop is on.
 const SIMILE = '<svg class="simile" viewBox="0 0 24 20" aria-label="Repeat the last chord"><path d="M4 18L20 2" /><circle cx="6" cy="6" r="2" /><circle cx="18" cy="14" r="2" /></svg>';
 
 function fillBar(el, bar, i) {
-  el.querySelectorAll('.beats').forEach(b => b.remove());
+  el.querySelectorAll('.beats, .bar-hit').forEach(b => b.remove());
   const n = barMeter(bar).beats, chords = barChords(bar);
   const beats = document.createElement('div');
   beats.className = 'beats';
-  for (let k = 0; k < n; k++) {
-    const btn = document.createElement('button');
-    btn.className = 'beat';
-    btn.tabIndex = k === 0 ? 0 : -1;
-    btn.setAttribute('aria-label', `Edit bar ${i + 1}, beat ${k + 1}`);
-    btn.onclick = () => openBar(i, k);
-    beats.appendChild(btn);
+  if (editMode || loopMode) {
+    const hit = document.createElement('button');
+    hit.className = 'bar-hit';
+    hit.setAttribute('aria-label', `${editMode ? 'Edit' : 'Loop'} bar ${i + 1}`);
+    hit.onclick = e => {
+      if (!editMode) { pickLoopBar(i); return; }
+      // The cursor starts in the box nearest the click; from the keyboard, on beat 1.
+      const box = beats.getBoundingClientRect();
+      const beat = e.detail ? Math.floor((e.clientX - box.left) / box.width * n) : 0;
+      openBar(i, Math.max(0, Math.min(n - 1, beat)));
+    };
+    el.appendChild(hit);
   }
   chords.forEach(chord => {
     const at = document.createElement('div');
@@ -1932,12 +1960,100 @@ function showPlayingBar() {
   document.querySelectorAll('.bar').forEach((el, i) => el.classList.toggle('active', i === currentBar));
 }
 
+// ── Loop ─────────────────────────────────────────────────────────────────
+// With Loop on, the first click picks a bar and the second stretches the loop
+// to it (either way round); a third starts over. Dragging with a mouse does it
+// in one go. The band picks up a change at the next bar line. Switching Loop
+// off keeps the bars, so it can go straight back on.
+let loopMode = false;
+let loop = null;        // [first, last] bar index
+let loopAnchor = null;  // the first bar picked, until the second one is
+let loopDrag = null;    // the bar the mouse went down on
+
+const loopFrom = (a, b) => [Math.min(a, b), Math.max(a, b)];
+
+function clearLoop() {
+  loop = null;
+  loopAnchor = null;
+}
+
+function setLoopMode(on) {
+  loopMode = on;
+  loopAnchor = null;
+  if (on) setEditMode(false); // a click can only mean one thing
+  else renderGrid();
+}
+
+function pickLoopBar(i) {
+  loop = loopAnchor === null ? [i, i] : loopFrom(loopAnchor, i);
+  loopAnchor = loopAnchor === null ? i : null;
+  showLoop();
+}
+
+// Marks the loop without redrawing. `shown` previews one that isn't picked yet.
+function showLoop(shown = loop) {
+  const on = loopMode && !!shown;
+  const chart = document.getElementById('chordGrid');
+  chart.classList.toggle('looping', on && !editMode); // nothing fades while editing
+  chart.querySelectorAll('.bar').forEach((el, i) => el.classList.toggle('in-loop', on && i >= shown[0] && i <= shown[1]));
+  const btn = document.getElementById('btnLoop');
+  btn.classList.toggle('active', loopMode);
+  btn.setAttribute('aria-pressed', loopMode);
+  const info = document.getElementById('loopInfo');
+  info.hidden = !loopMode;
+  document.getElementById('tuneInfo').hidden = loopMode;
+  const text = !loop ? 'Pick the first bar, then the last'
+    : loopAnchor !== null && loopAnchor !== 'drag' ? `Bar ${loop[0] + 1}. Now pick the last`
+    : loop[0] === loop[1] ? `Looping bar ${loop[0] + 1}` : `Looping bars ${loop[0] + 1}–${loop[1] + 1}`;
+  if (info.textContent !== text) info.textContent = text;
+}
+
+// The bar the band plays after bar i (-1 to start).
+function barAfter(i) {
+  const [first, last] = loopMode && loop ? loop : [0, progression.length - 1];
+  return i < first || i >= last ? first : i + 1;
+}
+
+(function loopByMouse() {
+  const chart = document.getElementById('chordGrid');
+  const barUnder = e => { const el = e.target.closest('.bar'); return el ? Number(el.dataset.bar) : null; };
+  const picking = e => loopMode && !editMode && e.pointerType === 'mouse';
+  chart.addEventListener('pointerdown', e => { if (picking(e) && e.button === 0) loopDrag = barUnder(e); });
+  chart.addEventListener('pointerover', e => {
+    const i = picking(e) ? barUnder(e) : null;
+    if (i === null) return;
+    if (loopDrag !== null && (i !== loopDrag || loopAnchor === 'drag')) {
+      loop = loopFrom(loopDrag, i);
+      loopAnchor = 'drag';
+      showLoop();
+    } else if (loopDrag === null && loopAnchor !== null) showLoop(loopFrom(loopAnchor, i));
+  });
+  chart.addEventListener('pointerleave', () => { if (loopAnchor !== null && loopDrag === null) showLoop(); });
+  window.addEventListener('pointerup', () => {
+    loopDrag = null;
+    if (loopAnchor === 'drag') { loopAnchor = null; showLoop(); }
+  });
+})();
+
 // ── Editing in the chart ─────────────────────────────────────────────────
-// Clicking a beat opens its bar in place, with a text box on every beat.
-// Every readable change goes straight into the chart, so the band plays it on
-// the next pass.
+// With Edit on, clicking a bar opens it in place, with a text box on every
+// beat. Every readable change goes straight into the chart, so the band plays
+// it on the next pass.
+let editMode = false;
 let editing = null;    // index of the open bar
 let addedBar = false;  // the open bar was added by Enter on the last one
+
+function setEditMode(on) {
+  if (!on) dropUnusedBar();
+  editMode = on;
+  editing = null;
+  loopAnchor = null;
+  const btn = document.getElementById('btnEdit');
+  btn.classList.toggle('active', on);
+  btn.setAttribute('aria-pressed', on);
+  btn.closest('.chart-head').classList.toggle('editing', on);
+  renderGrid();
+}
 
 function dropUnusedBar() {
   // Enter on the last bar adds one; leaving it empty takes it away again.
@@ -1978,6 +2094,7 @@ function insertBarAfter(i) {
   if (progression.length >= MAX_BARS) return;
   const { meter: own } = progression[i];
   progression.splice(i + 1, 0, { chords: [], ...(own ? { meter: own } : {}) });
+  if (loop) loop = loop.map(b => (b > i ? b + 1 : b));
   addedBar = false;
   editing = i + 1;
   openBar(i + 1, 0);
@@ -1986,6 +2103,8 @@ function insertBarAfter(i) {
 function deleteBar(i) {
   if (progression.length <= 1) return;
   progression.splice(i, 1);
+  if (loop && loop[0] === i && loop[1] === i) clearLoop();
+  else if (loop) loop = [loop[0] > i ? loop[0] - 1 : loop[0], loop[1] >= i ? loop[1] - 1 : loop[1]];
   addedBar = false;
   editing = null;
   renderGrid();
@@ -2095,6 +2214,9 @@ function blankChart() {
   editing = null;
   if (meterFromTune) setMeter('4/4', false);
   progression = Array.from({ length: 8 }, () => ({ chords: [] }));
+  clearLoop();
+  loopMode = false;
+  setEditMode(true);
   openBar(0, 0);
 }
 
@@ -2925,7 +3047,7 @@ async function startLoop() {
   // Everything about a bar is read on its downbeat, so a change to the
   // tempo, feel, time signature or chords lands at the next bar line.
   function scheduleBar(t) {
-    bar = bar + 1 >= progression.length ? 0 : bar + 1;
+    bar = barAfter(bar);
     beatSec = 60 / bpm;
     feelBarCount++;
     advancePianoDynamics();
@@ -2943,7 +3065,7 @@ async function startLoop() {
     barLen = m.beats * 4 / m.unit;
     clicks = m.unit === 8 ? groups.map(g => g.start) : Array.from({ length: m.beats }, (_, k) => k);
 
-    const upcoming = (barSegments((bar + 1) % progression.length)[0] || {}).chord;
+    const upcoming = (barSegments(barAfter(bar))[0] || {}).chord;
     if (segs.length) schedulePianoBar(segs, groups, m, upcoming, t, beatSec);
     scheduleDrumsBar(groups, m, t, beatSec, bar);
     if (segs.length) scheduleBassLine(segs, groups, m, upcoming, t, beatSec);
@@ -3127,10 +3249,11 @@ rotateGeneratePlaceholder();
 function applyProgression(bars) {
     if (!bars.length) return false;
     clearTuneSelection();
-    editing = null;
     addedBar = false;
     progression = bars.slice(0, MAX_BARS);
-    renderGrid();
+    clearLoop(); // a new chart starts out just playing
+    loopMode = false;
+    setEditMode(false);
     return true;
 }
 
